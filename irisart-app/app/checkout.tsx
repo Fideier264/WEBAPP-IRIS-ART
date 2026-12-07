@@ -23,16 +23,19 @@ import {
   openCheckoutUrl,
   registerCheckoutPrint,
   rememberCheckoutTemplate,
-  rememberCheckoutTexture,
-  rememberCheckoutTexture2,
+  rememberCheckoutTextures,
   rememberCheckoutSecondaryColor,
   requestCreateCheckoutSession,
   restoreCheckoutTemplate,
-  restoreCheckoutTexture,
-  restoreCheckoutTexture2,
+  restoreCheckoutTextures,
   restoreCheckoutSecondaryColor,
 } from '@/lib/createStripeCheckout';
-import { getArtTemplateById, isDualEyeTemplate } from '@/lib/artTemplates';
+import {
+  getArtTemplateById,
+  getTemplateEyeCount,
+  isDualEyeTemplate,
+  recommendsLargeCanvas,
+} from '@/lib/artTemplates';
 import { useT, type TranslationKey } from '@/lib/i18n';
 import {
   catalogHasPayableSkus,
@@ -45,6 +48,7 @@ import {
   CHECKOUT_PRINT_OUTPUT_WIDTH,
   prefetchCheckoutArtwork,
 } from '@/lib/orderPrintUpload';
+import { hasEnoughTextures, packTextureUris, unpackTextureUris } from '@/lib/textureUris';
 
 type TFn = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
@@ -70,26 +74,44 @@ function translateDescription(description: string | undefined, t: TFn): string |
 export default function CheckoutScreen() {
   const c = useAppColors();
   const { width } = useWindowDimensions();
-  const productCols = 3;
-  const productGap = 8;
+  const productCols = 2;
+  const productGap = 10;
   const cardW = Math.floor((width - 36 - productGap * (productCols - 1)) / productCols);
   const t = useT();
 
   const params = useLocalSearchParams<{
     textureUri?: string | string[];
     textureUri2?: string | string[];
+    textureUri3?: string | string[];
+    textureUri4?: string | string[];
+    textureUri5?: string | string[];
     templateId?: string | string[];
     secondaryColorTint?: string | string[];
+    preferSizeCm?: string | string[];
     canceled?: string | string[];
   }>();
-  const paramTexture = paramString(params.textureUri);
-  const paramTexture2 = paramString(params.textureUri2);
+  const paramUris = useMemo(
+    () =>
+      unpackTextureUris({
+        textureUri: paramString(params.textureUri),
+        textureUri2: paramString(params.textureUri2),
+        textureUri3: paramString(params.textureUri3),
+        textureUri4: paramString(params.textureUri4),
+        textureUri5: paramString(params.textureUri5),
+      }),
+    [params.textureUri, params.textureUri2, params.textureUri3, params.textureUri4, params.textureUri5]
+  );
   const paramTemplateId = paramString(params.templateId);
   const paramSecondaryColor = paramString(params.secondaryColorTint);
+  const preferSizeCm = paramString(params.preferSizeCm);
   const canceled = paramString(params.canceled) === '1' || paramString(params.canceled) === 'true';
 
-  const [textureUri, setTextureUri] = useState<string | undefined>(paramTexture);
-  const [textureUri2, setTextureUri2] = useState<string | undefined>(paramTexture2);
+  const [textureUris, setTextureUris] = useState<string[]>(paramUris);
+  const textureUri = textureUris[0];
+  const packedTextures = useMemo(
+    () => (textureUri ? packTextureUris(textureUris) : null),
+    [textureUri, textureUris]
+  );
   const [templateId, setTemplateId] = useState<string | undefined>(paramTemplateId);
   const [secondaryColorTint, setSecondaryColorTint] = useState(() => {
     if (paramSecondaryColor === '0') return false;
@@ -98,24 +120,12 @@ export default function CheckoutScreen() {
   });
 
   useEffect(() => {
-    if (paramTexture) {
-      setTextureUri(paramTexture);
-      rememberCheckoutTexture(paramTexture);
+    if (paramUris.length) {
+      setTextureUris(paramUris);
+      rememberCheckoutTextures(paramUris);
     } else {
-      const restored = restoreCheckoutTexture();
-      if (restored) setTextureUri(restored);
-    }
-
-    if (paramTexture2) {
-      setTextureUri2(paramTexture2);
-      rememberCheckoutTexture2(paramTexture2);
-    } else if (paramTexture) {
-      // New single-texture navigation clears second iris
-      rememberCheckoutTexture2(undefined);
-      setTextureUri2(undefined);
-    } else {
-      const restored2 = restoreCheckoutTexture2();
-      if (restored2) setTextureUri2(restored2);
+      const restored = restoreCheckoutTextures();
+      if (restored.length) setTextureUris(restored);
     }
 
     if (paramTemplateId) {
@@ -132,10 +142,10 @@ export default function CheckoutScreen() {
     } else if (paramSecondaryColor === '1') {
       setSecondaryColorTint(true);
       rememberCheckoutSecondaryColor(true);
-    } else if (!paramTexture && !paramTemplateId) {
+    } else if (!paramUris.length && !paramTemplateId) {
       setSecondaryColorTint(restoreCheckoutSecondaryColor());
     }
-  }, [paramTexture, paramTexture2, paramTemplateId, paramSecondaryColor]);
+  }, [paramUris, paramTemplateId, paramSecondaryColor]);
 
   const template = useMemo(
     () => (templateId ? getArtTemplateById(templateId) : undefined),
@@ -152,13 +162,28 @@ export default function CheckoutScreen() {
     [products, categoryId]
   );
 
-  const [selectedId, setSelectedId] = useState(visibleProducts[0]?.id ?? products[0]?.id ?? '');
+  const preferredDefaultId = useMemo(() => {
+    const wantCm = preferSizeCm || (template && recommendsLargeCanvas(template) ? '40' : undefined);
+    if (wantCm) {
+      const hit = visibleProducts.find((p) => p.title.includes(wantCm) || p.id.includes(wantCm));
+      if (hit) return hit.id;
+    }
+    return visibleProducts[0]?.id ?? products[0]?.id ?? '';
+  }, [visibleProducts, products, preferSizeCm, template]);
+
+  const [selectedId, setSelectedId] = useState(preferredDefaultId);
+  const [didPreferSize, setDidPreferSize] = useState(false);
 
   useEffect(() => {
     if (!visibleProducts.find((p) => p.id === selectedId)) {
-      setSelectedId(visibleProducts[0]?.id ?? '');
+      setSelectedId(preferredDefaultId);
+      return;
     }
-  }, [visibleProducts, selectedId]);
+    if (!didPreferSize && preferredDefaultId && preferredDefaultId !== selectedId) {
+      setSelectedId(preferredDefaultId);
+      setDidPreferSize(true);
+    }
+  }, [visibleProducts, selectedId, preferredDefaultId, didPreferSize]);
 
   const selected: CatalogProduct | null =
     products.find((p) => p.id === selectedId) ?? visibleProducts[0] ?? null;
@@ -184,14 +209,16 @@ export default function CheckoutScreen() {
     : '';
   const selectedDesc = selected ? translateDescription(selected.description, t) : undefined;
 
+  const neededEyes = template ? getTemplateEyeCount(template) : 1;
+  const hasAllEyes = hasEnoughTextures(textureUris, neededEyes);
+
   // Keep / restart prefetch when product aspect changes (gallery may already have started it).
   useEffect(() => {
-    if (!textureUri || !templateId || !template || !selected) return;
-    if (isDualEyeTemplate(template) && !textureUri2) return;
+    if (!packedTextures || !templateId || !template || !selected) return;
+    if (isDualEyeTemplate(template) && !hasAllEyes) return;
 
     const input = {
-      textureUri,
-      textureUri2,
+      ...packedTextures,
       templateId,
       printAspectRatio: selected.printAspectRatio,
       secondaryColorTint,
@@ -205,19 +232,20 @@ export default function CheckoutScreen() {
     });
     return () => handle.cancel();
   }, [
-    textureUri,
-    textureUri2,
+    packedTextures,
+    textureUris.join('|'),
     templateId,
     template,
     selected?.id,
     selected?.printAspectRatio,
     secondaryColorTint,
+    hasAllEyes,
   ]);
 
   async function onPay() {
     setErrorMsg(null);
 
-    if (!textureUri) {
+    if (!textureUri || !packedTextures) {
       setErrorMsg(t('checkout.errNoArt'));
       setStatus('error');
       return;
@@ -227,8 +255,12 @@ export default function CheckoutScreen() {
       setStatus('error');
       return;
     }
-    if (isDualEyeTemplate(template) && !textureUri2) {
-      setErrorMsg(t('checkout.errNoSecondIris'));
+    if (isDualEyeTemplate(template) && !hasAllEyes) {
+      setErrorMsg(
+        neededEyes === 2
+          ? t('checkout.errNoSecondIris')
+          : t('checkout.errNoMultiIris', { count: neededEyes })
+      );
       setStatus('error');
       return;
     }
@@ -266,13 +298,11 @@ export default function CheckoutScreen() {
       await new Promise<void>((resolve) => {
         requestAnimationFrame(() => setTimeout(resolve, 32));
       });
-      rememberCheckoutTexture(textureUri);
-      rememberCheckoutTexture2(textureUri2);
+      rememberCheckoutTextures(textureUris);
       rememberCheckoutTemplate(templateId);
       rememberCheckoutSecondaryColor(secondaryColorTint);
       const artworkPromise = prefetchCheckoutArtwork({
-        textureUri,
-        textureUri2,
+        ...packedTextures,
         templateId,
         printAspectRatio: selected.printAspectRatio,
         secondaryColorTint,
@@ -408,17 +438,22 @@ export default function CheckoutScreen() {
             <View style={[styles.summaryCard, { borderColor: c.border, backgroundColor: c.surface }]}>
               <Text style={[styles.cardTitle, { color: c.text }]}>{template.title}</Text>
               <View style={{ alignItems: 'center', marginTop: 8 }}>
-                <ArtTemplateComposite
-                  key={`checkout:${template.id}:${textureUri}:${textureUri2 ?? ''}:${secondaryColorTint ? '1' : '0'}`}
-                  textureUri={textureUri}
-                  textureUri2={textureUri2}
-                  template={template}
-                  width={Math.min(280, width - 48)}
-                  secondaryColorTint={secondaryColorTint}
-                  quality="preview"
-                />
+                {packedTextures ? (
+                  <ArtTemplateComposite
+                    key={`checkout:${template.id}:${textureUris.join('|')}:${secondaryColorTint ? '1' : '0'}`}
+                    {...packedTextures}
+                    template={template}
+                    width={Math.min(280, width - 48)}
+                    secondaryColorTint={secondaryColorTint}
+                    quality="preview"
+                  />
+                ) : null}
               </View>
+              {recommendsLargeCanvas(template) ? (
+                <Text style={[styles.cardBody, { color: c.muted }]}>{t('shop.largeCanvasHint')}</Text>
+              ) : null}
               <Text style={[styles.cardBody, { color: c.muted }]}>{t('checkout.printHint')}</Text>
+              <Text style={[styles.cardBody, { color: c.muted }]}>{t('checkout.digitalIncluded')}</Text>
             </View>
 
             <Text style={[styles.sectionTitle, { color: c.pageText }]}>{t('checkout.pickProduct')}</Text>
@@ -452,9 +487,9 @@ export default function CheckoutScreen() {
             <View style={[styles.productGrid, { gap: productGap }]}>
               {visibleProducts.map((p) => {
                 const active = p.id === selected?.id;
-                const photoUri = p.imageUrl || textureUri;
                 const catLabel = translateCategoryLabel(p.category, p.categoryLabel, t);
                 const desc = translateDescription(p.description, t);
+                const thumbW = Math.max(96, cardW - 2);
                 return (
                   <Pressable
                     key={p.id}
@@ -471,7 +506,20 @@ export default function CheckoutScreen() {
                       },
                     ]}>
                     <View style={styles.productPhotoWrap}>
-                      <Image source={{ uri: photoUri }} style={styles.productPhoto} resizeMode="cover" />
+                      {packedTextures && template ? (
+                        <ArtTemplateComposite
+                          key={`product:${p.id}:${template.id}:${textureUris.join('|')}:${secondaryColorTint ? '1' : '0'}`}
+                          {...packedTextures}
+                          template={template}
+                          width={thumbW}
+                          secondaryColorTint={secondaryColorTint}
+                          quality="thumb"
+                        />
+                      ) : p.imageUrl ? (
+                        <Image source={{ uri: p.imageUrl }} style={styles.productPhoto} resizeMode="cover" />
+                      ) : (
+                        <View style={[styles.productPhoto, { backgroundColor: '#1a1a1f' }]} />
+                      )}
                       {active ? (
                         <View style={[styles.selectedBadge, { backgroundColor: c.tint }]}>
                           <Text style={styles.selectedBadgeText}>{t('common.selected')}</Text>
@@ -669,6 +717,9 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     backgroundColor: '#111',
     position: 'relative',
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   productPhoto: { width: '100%', height: '100%' },
   selectedBadge: {

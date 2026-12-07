@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { useT } from '@/lib/i18n';
 import { getUserIrisLibrary, removeUserIris, type UserIrisItem } from '@/lib/userIrisLibrary';
 import { seedIrisAnalysisCache } from '@/lib/analyzeIris';
+import { textureUrisAsRouteParams, unpackTextureUris } from '@/lib/textureUris';
 
 function openAnalysis(item: UserIrisItem) {
   if (item.analysis) {
@@ -32,21 +33,50 @@ export default function LibraryScreen() {
   const { user, loading: authLoading } = useAuth();
   const [items, setItems] = useState<UserIrisItem[]>([]);
   const [loadingList, setLoadingList] = useState(false);
-  const [dualMode, setDualMode] = useState(false);
+  const [multiMode, setMultiMode] = useState(false);
+  const [targetCount, setTargetCount] = useState(2);
   const [pickedIds, setPickedIds] = useState<string[]>([]);
   const { width } = useWindowDimensions();
   const cardW = Math.floor((width - 36 - 10) / 2);
   const t = useT();
-  const params = useLocalSearchParams<{ pickDual?: string; textureUri?: string }>();
+  const params = useLocalSearchParams<{
+    pickDual?: string;
+    pickCount?: string;
+    textureUri?: string;
+    textureUri2?: string;
+    textureUri3?: string;
+    textureUri4?: string;
+    textureUri5?: string;
+  }>();
   const pickDualParam = params.pickDual === '1' || params.pickDual === 'true';
-  const existingTexture = typeof params.textureUri === 'string' ? params.textureUri : undefined;
+  const pickCountParam = Number.parseInt(
+    typeof params.pickCount === 'string' ? params.pickCount : '',
+    10
+  );
+  const existingUris = useMemo(
+    () =>
+      unpackTextureUris({
+        textureUri: typeof params.textureUri === 'string' ? params.textureUri : undefined,
+        textureUri2: typeof params.textureUri2 === 'string' ? params.textureUri2 : undefined,
+        textureUri3: typeof params.textureUri3 === 'string' ? params.textureUri3 : undefined,
+        textureUri4: typeof params.textureUri4 === 'string' ? params.textureUri4 : undefined,
+        textureUri5: typeof params.textureUri5 === 'string' ? params.textureUri5 : undefined,
+      }),
+    [params.textureUri, params.textureUri2, params.textureUri3, params.textureUri4, params.textureUri5]
+  );
+  const shopPickMode = pickDualParam || (Number.isFinite(pickCountParam) && pickCountParam >= 2);
+  const neededTotal = shopPickMode
+    ? Math.min(5, Math.max(2, Number.isFinite(pickCountParam) ? pickCountParam : 2))
+    : targetCount;
+  const remainingToPick = Math.max(0, neededTotal - existingUris.length);
 
   useEffect(() => {
-    if (pickDualParam) {
-      setDualMode(true);
+    if (shopPickMode) {
+      setMultiMode(true);
+      setTargetCount(neededTotal);
       setPickedIds([]);
     }
-  }, [pickDualParam]);
+  }, [shopPickMode, neededTotal]);
 
   const reload = useCallback(async () => {
     if (!user) {
@@ -70,40 +100,51 @@ export default function LibraryScreen() {
     }, [reload])
   );
 
+  const pickMax = shopPickMode && existingUris.length > 0 ? remainingToPick : neededTotal;
+
   const togglePick = (id: string) => {
-    const max = existingTexture && pickDualParam ? 1 : 2;
     setPickedIds((prev) => {
       if (prev.includes(id)) return prev.filter((x) => x !== id);
-      if (prev.length >= max) return max === 1 ? [id] : [prev[prev.length - 1]!, id];
+      if (prev.length >= pickMax) {
+        return [...prev.slice(1), id].slice(0, pickMax);
+      }
       return [...prev, id];
     });
   };
 
-  const continueDual = () => {
-    // Coming from shop to pick only the second iris
-    if (existingTexture && pickDualParam) {
-      const secondId = pickedIds[0];
-      const second = secondId ? items.find((x) => x.id === secondId) : undefined;
-      if (!second) return;
+  const continueMulti = () => {
+    if (shopPickMode && existingUris.length > 0) {
+      if (pickedIds.length < remainingToPick) return;
+      const extras = pickedIds
+        .map((id) => items.find((x) => x.id === id)?.uri)
+        .filter((u): u is string => Boolean(u));
+      const all = [...existingUris, ...extras].slice(0, 5);
+      if (all.length < neededTotal) return;
       router.push({
         pathname: '/shop',
-        params: { textureUri: existingTexture, textureUri2: second.uri },
+        params: textureUrisAsRouteParams(all),
       });
       return;
     }
-    if (pickedIds.length !== 2) return;
-    const a = items.find((x) => x.id === pickedIds[0]);
-    const b = items.find((x) => x.id === pickedIds[1]);
-    if (!a || !b) return;
+    if (pickedIds.length !== neededTotal) return;
+    const uris = pickedIds
+      .map((id) => items.find((x) => x.id === id)?.uri)
+      .filter((u): u is string => Boolean(u));
+    if (uris.length !== neededTotal) return;
     router.push({
       pathname: '/shop',
-      params: { textureUri: a.uri, textureUri2: b.uri },
+      params: textureUrisAsRouteParams(uris),
     });
   };
 
+  const canContinue =
+    shopPickMode && existingUris.length > 0
+      ? pickedIds.length >= remainingToPick && remainingToPick > 0
+      : pickedIds.length === neededTotal;
+
   const pickOrderLabel = (id: string) => {
     const idx = pickedIds.indexOf(id);
-    return idx >= 0 ? String(idx + 1) : null;
+    return idx >= 0 ? String(existingUris.length + idx + 1) : null;
   };
 
   return (
@@ -120,32 +161,39 @@ export default function LibraryScreen() {
           <View style={{ flex: 1, gap: 4, paddingRight: ACCOUNT_HEADER_CLEARANCE }}>
             <Text style={[styles.hTitle, { color: c.pageText }]}>{t('library.title')}</Text>
             <Text style={[styles.sub, { color: c.pageMuted }]}>
-              {dualMode ? t('library.dualHint') : user ? t('library.subSignedIn') : t('library.subSignedOut')}
+              {multiMode
+                ? shopPickMode && existingUris.length > 0
+                  ? t('library.multiHintMore', { need: remainingToPick, total: neededTotal })
+                  : t('library.multiHint', { count: neededTotal })
+                : user
+                  ? t('library.subSignedIn')
+                  : t('library.subSignedOut')}
             </Text>
           </View>
         </View>
 
         {user && items.length >= 2 ? (
           <View style={styles.dualBar}>
-            {!dualMode ? (
+            {!multiMode ? (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
-                  setDualMode(true);
+                  setMultiMode(true);
+                  setTargetCount(2);
                   setPickedIds([]);
                 }}
                 style={({ pressed }) => [
                   styles.dualBtn,
                   { backgroundColor: c.tint, opacity: pressed ? 0.9 : 1 },
                 ]}>
-                <Text style={styles.dualBtnTxt}>{t('library.dualShop')}</Text>
+                <Text style={styles.dualBtnTxt}>{t('library.multiShop')}</Text>
               </Pressable>
             ) : (
               <>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
-                    setDualMode(false);
+                    setMultiMode(false);
                     setPickedIds([]);
                   }}
                   style={({ pressed }) => [
@@ -156,25 +204,51 @@ export default function LibraryScreen() {
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  disabled={pickDualParam && existingTexture ? pickedIds.length < 1 : pickedIds.length !== 2}
-                  onPress={continueDual}
+                  disabled={!canContinue}
+                  onPress={continueMulti}
                   style={({ pressed }) => [
                     styles.dualBtn,
                     {
                       backgroundColor: c.tint,
-                      opacity:
-                        (pickDualParam && existingTexture ? pickedIds.length < 1 : pickedIds.length !== 2)
-                          ? 0.45
-                          : pressed
-                            ? 0.9
-                            : 1,
+                      opacity: !canContinue ? 0.45 : pressed ? 0.9 : 1,
                       flex: 1,
                     },
                   ]}>
-                  <Text style={styles.dualBtnTxt}>{t('library.dualContinue')}</Text>
+                  <Text style={styles.dualBtnTxt}>
+                    {t('library.multiContinue', { count: neededTotal })}
+                  </Text>
                 </Pressable>
               </>
             )}
+          </View>
+        ) : null}
+
+        {multiMode && !shopPickMode ? (
+          <View style={styles.countRow}>
+            {[2, 3, 4, 5].map((n) => {
+              const active = targetCount === n;
+              const disabled = items.length < n;
+              return (
+                <Pressable
+                  key={n}
+                  accessibilityRole="button"
+                  disabled={disabled}
+                  onPress={() => {
+                    setTargetCount(n);
+                    setPickedIds((prev) => prev.slice(0, n));
+                  }}
+                  style={({ pressed }) => [
+                    styles.countChip,
+                    {
+                      borderColor: active ? c.tint : c.border,
+                      backgroundColor: active ? 'rgba(124,92,255,0.16)' : c.surface,
+                      opacity: disabled ? 0.4 : pressed ? 0.9 : 1,
+                    },
+                  ]}>
+                  <Text style={[styles.countChipTxt, { color: c.text }]}>{n}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         ) : null}
 
@@ -215,7 +289,7 @@ export default function LibraryScreen() {
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => {
-                      if (dualMode) togglePick(x.id);
+                      if (multiMode) togglePick(x.id);
                       else openAnalysis(x);
                     }}>
                     <Image source={{ uri: x.uri }} style={styles.thumb} resizeMode="cover" />
@@ -225,7 +299,7 @@ export default function LibraryScreen() {
                       </View>
                     ) : null}
                   </Pressable>
-                  {!dualMode ? (
+                  {!multiMode ? (
                     <View style={styles.row}>
                       <Pressable
                         accessibilityRole="button"
@@ -294,6 +368,15 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   dualBtnOutlineTxt: { fontSize: 13.5, fontWeight: '750' },
+  countRow: { flexDirection: 'row', gap: 8, marginBottom: 4 },
+  countChip: {
+    flex: 1,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  countChipTxt: { fontSize: 14, fontWeight: '850' },
   grid: { gap: 10, paddingBottom: BOTTOM_BAR_CLEARANCE, flexDirection: 'row', flexWrap: 'wrap' },
   card: { borderRadius: 18, overflow: 'hidden', padding: 10, gap: 10 },
   thumb: { width: '100%', height: 150, borderRadius: 12, backgroundColor: '#000' },

@@ -91,7 +91,7 @@ Ruft `POST https://api.merchone.com/api/v1/orders` mit **Basic Auth** auf.
 |--------|-----------|
 | **`MERCHONE_API_USER`** | Store API user (Dashboard → Store → Settings). |
 | **`MERCHONE_API_KEY`** | Store API key. |
-| `MERCHONE_ORDERS_IS_TEST` | Standard **`true`** (Testorders). Zum Live-Modus: `0` oder `false`. |
+| `MERCHONE_ORDERS_IS_TEST` | Standard: **auto**. `sk_live_…` → echte Bestellungen; `sk_test_…` → Test. Explizit: `0`/`false`/`live` = Live, `1`/`true`/`test` = Test. |
 | `MERCHONE_ALLOWED_SKUS` | Optional: kommagetrennte Allowlist. |
 | `MERCHONE_ALLOW_DIRECT_ORDERS` | Nur `1` für manuelle Tests ohne Stripe. |
 
@@ -101,8 +101,16 @@ Ruft `POST https://api.merchone.com/api/v1/orders` mit **Basic Auth** auf.
 
 | Secret | Bedeutung |
 |--------|-----------|
-| **`STRIPE_SECRET_KEY`** | `sk_test_…` / `sk_live_…` |
-| **`STRIPE_WEBHOOK_SECRET`** | `whsec_…` vom Stripe Webhook Endpoint |
+| **`STRIPE_SECRET_KEY`** | Live: `sk_live_…` · Test: `sk_test_…` |
+| **`STRIPE_WEBHOOK_SECRET`** | `whsec_…` vom **gleichen** Modus (Live- oder Test-Webhook) |
+
+#### Go-live checklist (echter Shop)
+
+1. Stripe Dashboard → **Live mode** → Secret Key `sk_live_…` als Supabase Secret `STRIPE_SECRET_KEY`
+2. Live-Webhook auf `…/functions/v1/stripe-webhook` mit Event `checkout.session.completed` → Secret als `STRIPE_WEBHOOK_SECRET`
+3. `MERCHONE_ORDERS_IS_TEST=0` (oder weglassen: bei `sk_live_` automatisch Live)
+4. Functions neu deployen: `stripe-webhook`, `create-checkout-session`, `create-merchone-order`
+5. Testkauf mit echter Karte (kleiner Betrag) und merchOne-Dashboard prüfen
 | `STRIPE_PRODUCT_CATALOG` | Bevorzugt: JSON `[{"sku":"CVS…","amountCents":1999,"label":"20 × 20 cm"}]` |
 | `STRIPE_AMOUNT_BY_SKU` | Alternativ: `{"CVS0200201LMF2-PIC83638470":1999}` (Cent) |
 | `MERCHONE_SKU_CANVAS_<N>CM` | Legacy: z. B. `MERCHONE_SKU_CANVAS_20CM` = merchOne-SKU |

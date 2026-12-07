@@ -14,6 +14,10 @@ import { enqueuePaint, yieldToUi } from './paintQueue';
 export type RenderArtCompositeInput = {
   textureUri: string;
   textureUri2?: string;
+  textureUri3?: string;
+  textureUri4?: string;
+  textureUri5?: string;
+  textureUris?: string[];
   template: ArtTemplate;
   outputWidth?: number;
   outputAspectRatio?: number;
@@ -56,6 +60,10 @@ export async function renderArtCompositeToLocalUri(input: RenderArtCompositeInpu
       paintArtComposite({
         textureUri: input.textureUri,
         textureUri2: input.textureUri2,
+        textureUri3: input.textureUri3,
+        textureUri4: input.textureUri4,
+        textureUri5: input.textureUri5,
+        textureUris: input.textureUris,
         template: input.template,
         width: designW,
         height: designH,

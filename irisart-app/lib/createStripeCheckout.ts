@@ -217,6 +217,7 @@ export async function openCheckoutUrl(url: string): Promise<{ type: string; url?
 
 const TEXTURE_STORAGE_KEY = 'irisart_checkout_texture_uri';
 const TEXTURE2_STORAGE_KEY = 'irisart_checkout_texture_uri_2';
+const TEXTURES_STORAGE_KEY = 'irisart_checkout_texture_uris';
 const TEMPLATE_STORAGE_KEY = 'irisart_checkout_template_id';
 
 export function rememberCheckoutTexture(uri: string) {
@@ -260,6 +261,45 @@ export function restoreCheckoutTexture2(): string | undefined {
     /* ignore */
   }
   return undefined;
+}
+
+/** Persist all iris URIs for multi-eye checkout (web sessionStorage). */
+export function rememberCheckoutTextures(uris: string[]) {
+  try {
+    if (Platform.OS === 'web' && typeof sessionStorage !== 'undefined') {
+      const list = uris.filter((u) => typeof u === 'string' && u.length > 0).slice(0, 5);
+      if (list.length) {
+        sessionStorage.setItem(TEXTURES_STORAGE_KEY, JSON.stringify(list));
+        sessionStorage.setItem(TEXTURE_STORAGE_KEY, list[0]!);
+        if (list[1]) sessionStorage.setItem(TEXTURE2_STORAGE_KEY, list[1]);
+        else sessionStorage.removeItem(TEXTURE2_STORAGE_KEY);
+      } else {
+        sessionStorage.removeItem(TEXTURES_STORAGE_KEY);
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+export function restoreCheckoutTextures(): string[] {
+  try {
+    if (Platform.OS === 'web' && typeof sessionStorage !== 'undefined') {
+      const raw = sessionStorage.getItem(TEXTURES_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((u): u is string => typeof u === 'string' && u.length > 0).slice(0, 5);
+        }
+      }
+      const a = sessionStorage.getItem(TEXTURE_STORAGE_KEY);
+      const b = sessionStorage.getItem(TEXTURE2_STORAGE_KEY);
+      return [a, b].filter((u): u is string => typeof u === 'string' && u.length > 0);
+    }
+  } catch {
+    /* ignore */
+  }
+  return [];
 }
 
 const SECONDARY_COLOR_STORAGE_KEY = 'irisart_checkout_secondary_color';

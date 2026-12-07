@@ -31,8 +31,14 @@ export function merchOneBasicAuthHeader(): string | null {
 }
 
 export function merchOneIsTestOrder(): boolean {
-  const v = Deno.env.get("MERCHONE_ORDERS_IS_TEST");
-  if (v === "0" || v === "false") return false;
+  const v = Deno.env.get("MERCHONE_ORDERS_IS_TEST")?.trim().toLowerCase();
+  if (v === "0" || v === "false" || v === "off" || v === "live") return false;
+  if (v === "1" || v === "true" || v === "on" || v === "test") return true;
+  // Auto: live Stripe key → real merchOne orders (unless explicitly forced to test above).
+  const stripeKey = Deno.env.get("STRIPE_SECRET_KEY")?.trim() ?? "";
+  if (stripeKey.startsWith("sk_live_")) return false;
+  if (stripeKey.startsWith("sk_test_")) return true;
+  // Safe default when unset: test orders.
   return true;
 }
 

@@ -77,8 +77,17 @@ export function getArtTemplateHoles(template: ArtTemplate): IrisHoleNorm[] {
   return [template.irisHole];
 }
 
+export function getTemplateEyeCount(template: ArtTemplate): number {
+  return getArtTemplateHoles(template).length;
+}
+
 export function isDualEyeTemplate(template: ArtTemplate): boolean {
-  return getArtTemplateHoles(template).length >= 2;
+  return getTemplateEyeCount(template) >= 2;
+}
+
+/** 3+ eyes: recommend a 40×40 cm canvas so each iris stays readable. */
+export function recommendsLargeCanvas(template: ArtTemplate): boolean {
+  return getTemplateEyeCount(template) >= 3;
 }
 
 /** Canvas-Hintergrund für Vorschau, Export und Templates ohne Overlay. */
@@ -88,6 +97,39 @@ export function getTemplateCanvasBackground(template: ArtTemplate): string {
 
 export function templateHasOverlay(template: ArtTemplate): boolean {
   return template.overlayImage != null;
+}
+
+/** Classic black/white (incl. multi-eye): free digital download without canvas purchase. */
+export function isFreeDigitalTemplate(template: ArtTemplate | { id: string } | undefined | null): boolean {
+  if (!template?.id) return false;
+  return template.id.startsWith('classic.');
+}
+
+/** Shared circular hole helper for classic multi layouts. */
+function classicHole(x: number, y: number, size: number): IrisHoleNorm {
+  return { x, y, w: size, h: size, circular: true };
+}
+
+function classicMultiBase(
+  id: string,
+  title: string,
+  subtitle: string,
+  bg: string,
+  holes: IrisHoleNorm[]
+): ArtTemplate {
+  return {
+    id,
+    title,
+    subtitle,
+    aspectRatio: 1,
+    colorFamilies: ['any'],
+    canvasBackground: bg,
+    irisSlotBackground: bg,
+    irisHole: holes[0]!,
+    irisHoles: holes,
+    irisResizeMode: 'cover',
+    irisScale: 1.06,
+  };
 }
 
 /**
@@ -131,6 +173,92 @@ export const ART_TEMPLATES: ArtTemplate[] = [
   irisResizeMode: 'cover',
   irisScale: 1.08,
 },
+
+// —— Classic Duo (side by side) ——
+classicMultiBase(
+  'classic.duo.black',
+  'Classic Duo Black',
+  'Zwei Iris · nebeneinander · schwarz',
+  '#000000',
+  [classicHole(0.06, 0.28, 0.4), classicHole(0.54, 0.28, 0.4)]
+),
+classicMultiBase(
+  'classic.duo.white',
+  'Classic Duo White',
+  'Zwei Iris · nebeneinander · weiß',
+  '#FFFFFF',
+  [classicHole(0.06, 0.28, 0.4), classicHole(0.54, 0.28, 0.4)]
+),
+
+// —— Classic Trio (diagonal) ——
+classicMultiBase(
+  'classic.trio.black',
+  'Classic Trio Black',
+  'Drei Iris · diagonal · schwarz · empfohlen: 40×40 cm',
+  '#000000',
+  [classicHole(0.06, 0.06, 0.34), classicHole(0.33, 0.33, 0.34), classicHole(0.6, 0.6, 0.34)]
+),
+classicMultiBase(
+  'classic.trio.white',
+  'Classic Trio White',
+  'Drei Iris · diagonal · weiß · empfohlen: 40×40 cm',
+  '#FFFFFF',
+  [classicHole(0.06, 0.06, 0.34), classicHole(0.33, 0.33, 0.34), classicHole(0.6, 0.6, 0.34)]
+),
+
+// —— Classic Quattro (2×2 grid) ——
+classicMultiBase(
+  'classic.quattro.black',
+  'Classic Quattro Black',
+  'Vier Iris · Viereck · schwarz · empfohlen: 40×40 cm',
+  '#000000',
+  [
+    classicHole(0.06, 0.06, 0.4),
+    classicHole(0.54, 0.06, 0.4),
+    classicHole(0.06, 0.54, 0.4),
+    classicHole(0.54, 0.54, 0.4),
+  ]
+),
+classicMultiBase(
+  'classic.quattro.white',
+  'Classic Quattro White',
+  'Vier Iris · Viereck · weiß · empfohlen: 40×40 cm',
+  '#FFFFFF',
+  [
+    classicHole(0.06, 0.06, 0.4),
+    classicHole(0.54, 0.06, 0.4),
+    classicHole(0.06, 0.54, 0.4),
+    classicHole(0.54, 0.54, 0.4),
+  ]
+),
+
+// —— Classic Five (corners + center) ——
+classicMultiBase(
+  'classic.five.black',
+  'Classic Five Black',
+  'Fünf Iris · Viereck + Mitte · schwarz · empfohlen: 40×40 cm',
+  '#000000',
+  [
+    classicHole(0.04, 0.04, 0.32),
+    classicHole(0.64, 0.04, 0.32),
+    classicHole(0.04, 0.64, 0.32),
+    classicHole(0.64, 0.64, 0.32),
+    classicHole(0.34, 0.34, 0.32),
+  ]
+),
+classicMultiBase(
+  'classic.five.white',
+  'Classic Five White',
+  'Fünf Iris · Viereck + Mitte · weiß · empfohlen: 40×40 cm',
+  '#FFFFFF',
+  [
+    classicHole(0.04, 0.04, 0.32),
+    classicHole(0.64, 0.04, 0.32),
+    classicHole(0.04, 0.64, 0.32),
+    classicHole(0.64, 0.64, 0.32),
+    classicHole(0.34, 0.34, 0.32),
+  ]
+),
 
 /*
 {

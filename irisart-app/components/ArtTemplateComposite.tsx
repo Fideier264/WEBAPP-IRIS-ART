@@ -10,6 +10,10 @@ import { enqueuePaint } from '@/lib/paintQueue';
 type Props = {
   textureUri: string;
   textureUri2?: string;
+  textureUri3?: string;
+  textureUri4?: string;
+  textureUri5?: string;
+  textureUris?: string[];
   template: ArtTemplate;
   /** Layout-Breite; Höhe = width / aspectRatio */
   width: number;
@@ -67,6 +71,10 @@ function lookupCachedUri(
 export function ArtTemplateComposite({
   textureUri,
   textureUri2,
+  textureUri3,
+  textureUri4,
+  textureUri5,
+  textureUris,
   template,
   width,
   secondaryColorTint = true,
@@ -78,7 +86,14 @@ export function ArtTemplateComposite({
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
 
-  const textureKey = useMemo(() => textureCacheKey(textureUri), [textureUri]);
+  const textureKey = useMemo(
+    () =>
+      [textureUri, textureUri2, textureUri3, textureUri4, textureUri5, ...(textureUris ?? [])]
+        .filter(Boolean)
+        .map((u) => textureCacheKey(u!))
+        .join('_'),
+    [textureUri, textureUri2, textureUri3, textureUri4, textureUri5, textureUris]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -113,6 +128,10 @@ export function ArtTemplateComposite({
             paintArtComposite({
               textureUri,
               textureUri2,
+              textureUri3,
+              textureUri4,
+              textureUri5,
+              textureUris,
               template,
               width: pw,
               height: ph,
@@ -144,7 +163,21 @@ export function ArtTemplateComposite({
     return () => {
       cancelled = true;
     };
-  }, [textureUri, textureUri2, template, template.id, textureKey, width, height, secondaryColorTint, quality]);
+  }, [
+    textureUri,
+    textureUri2,
+    textureUri3,
+    textureUri4,
+    textureUri5,
+    textureUris,
+    template,
+    template.id,
+    textureKey,
+    width,
+    height,
+    secondaryColorTint,
+    quality,
+  ]);
 
   return (
     <View style={[styles.root, { width, height, backgroundColor: canvasBg }]}>

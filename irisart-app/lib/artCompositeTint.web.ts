@@ -4,6 +4,7 @@ import type { ImageSourcePropType } from 'react-native';
 import type { ArtTemplate } from './artTemplates';
 import { getTemplateCanvasBackground } from './artTemplates';
 import { getArtTemplateHoles } from './artTemplates';
+import { unpackTextureUris } from './textureUris';
 
 export type RgbColor = { r: number; g: number; b: number };
 
@@ -1008,8 +1009,12 @@ export async function paintArtComposite(
   ctx: CanvasRenderingContext2D,
   opts: {
     textureUri: string;
-    /** Second iris for dual-eye templates */
+    /** Extra irises for multi-eye templates */
     textureUri2?: string;
+    textureUri3?: string;
+    textureUri4?: string;
+    textureUri5?: string;
+    textureUris?: string[];
     template: ArtTemplate;
     width: number;
     height: number;
@@ -1021,6 +1026,10 @@ export async function paintArtComposite(
   const {
     textureUri,
     textureUri2,
+    textureUri3,
+    textureUri4,
+    textureUri5,
+    textureUris: textureUrisOpt,
     template,
     width,
     height,
@@ -1029,9 +1038,14 @@ export async function paintArtComposite(
   } = opts;
   const background = backgroundOpt ?? getTemplateCanvasBackground(template);
   const holes = getArtTemplateHoles(template);
-  const textureUris = [textureUri, textureUri2].filter(
-    (u): u is string => typeof u === 'string' && u.length > 0
-  );
+  const textureUris = unpackTextureUris({
+    textureUri,
+    textureUri2,
+    textureUri3,
+    textureUri4,
+    textureUri5,
+    textureUris: textureUrisOpt,
+  });
 
   const irisImages = await Promise.all(
     holes.map((_, i) => loadImage(textureUris[Math.min(i, textureUris.length - 1)] ?? textureUri))

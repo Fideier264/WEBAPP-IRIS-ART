@@ -280,6 +280,10 @@ const de = {
   'library.dualContinue': 'Weiter mit 2 Augen',
   'library.dualCancel': 'Abbrechen',
   'library.dualNeedTwo': 'Bitte genau zwei Iris auswählen.',
+  'library.multiShop': 'Mehrere Augen',
+  'library.multiHint': '{{count}} Iris antippen (Reihenfolge = Platzierung), dann weiter.',
+  'library.multiHintMore': 'Noch {{need}} Iris wählen (insgesamt {{total}}).',
+  'library.multiContinue': 'Weiter mit {{count}} Augen',
   'library.delete': 'Löschen',
   'library.empty':
     'Noch keine Iris gespeichert. Starte einen neuen Scan — fertige Renderings werden automatisch in deinem Account gespeichert.',
@@ -293,6 +297,14 @@ const de = {
   'shop.orderSub': 'Template: {{title}} · Größe & Adresse in der App',
   'shop.orderSubPick': 'Vorlage wählen · Größe & Adresse in der App',
   'shop.orderSubNeedSecond': 'Zwei-Augen-Template — zweite Iris in der Galerie wählen',
+  'shop.orderSubNeedMore': '{{count}}-Augen-Template — weitere Iris in der Galerie wählen',
+  'shop.downloadFree': 'Gratis herunterladen',
+  'shop.downloadBusy': 'Bild wird vorbereitet…',
+  'shop.downloadFailed': 'Download fehlgeschlagen',
+  'shop.digitalRules':
+    'Classic (auch Duo/Trio/Quattro/Fünf): gratis als digitales Bild. Alle anderen Designs: digitales Bild nur zusammen mit Leinwand-Kauf.',
+  'shop.largeCanvasHint':
+    'Empfehlung: Bei 3 oder mehr Augen die 40 × 40 cm Leinwand wählen — so bleibt jede Iris gut lesbar.',
   'shop.intro':
     'Templates mit transparentem Loch legen sich über deine Iris — Skalierung & Position aus den Metadaten.',
   'shop.filterMatch': 'Passend zur Farbe',
@@ -307,9 +319,13 @@ const de = {
   'shop.preview': 'Vorschau: {{title}}',
   'shop.templates': 'Vorlagen',
   'shop.dualBadge': '2 Augen',
+  'shop.multiBadge': '{{count}} Augen',
   'shop.dualNeedSecond':
-    'Dieses Template braucht zwei Iris. In der Galerie „Zwei Augen“ wählen oder eine zweite Iris mitbringen.',
+    'Dieses Template braucht zwei Iris. In der Galerie „Mehrere Augen“ wählen oder eine zweite Iris mitbringen.',
   'shop.dualPickSecond': 'Zweite Iris in Galerie wählen',
+  'shop.multiNeedMore':
+    'Dieses Template braucht {{count}} Iris (aktuell {{have}}). Weitere in der Galerie wählen.',
+  'shop.multiPickMore': '{{count}} Iris in Galerie wählen',
   'shop.noTemplates':
     'Kein Template für diese Farbe — „Alle Templates“ wählen oder neue Vorlagen anlegen.',
   'shop.colorAnalyzer': 'Farbanalyse',
@@ -328,6 +344,8 @@ const de = {
     'Bitte im Shop eine Vorlage wählen und erneut „Leinwand bestellen“ tippen.',
   'checkout.errNoSecondIris':
     'Zwei-Augen-Template: bitte zwei Iris in der Galerie auswählen.',
+  'checkout.errNoMultiIris':
+    'Dieses Template braucht {{count}} Iris — bitte in der Galerie auswählen.',
   'checkout.canceledTitle': 'Zahlung abgebrochen',
   'checkout.canceledBody':
     'Produkt wählen und Adresse prüfen, danach erneut zur Zahlung.',
@@ -336,8 +354,10 @@ const de = {
     'Es läuft der Demo-Katalog (Quelle: {{source}}). Bearbeite productCatalog.json oder setze EXPO_PUBLIC_MERCHONE_CATALOG und starte einen neuen Deploy.',
   'checkout.printMotif': 'Druckmotiv',
   'checkout.printHint':
-    'Beim Bezahlen wird das Motiv in höherer Qualität hochgeladen, gedruckt und an dich verschickt.',
+    'Beim Kauf einer Leinwand erhältst du zusätzlich das digitale Motiv in hoher Qualität. Das Motiv wird gedruckt und an dich verschickt.',
   'checkout.pickProduct': 'Produkt wählen',
+  'checkout.digitalIncluded':
+    'Inklusive: digitales Bild zum Download nach erfolgreicher Zahlung.',
   'checkout.selection': 'Auswahl',
   'checkout.shipping': 'Lieferadresse',
   'checkout.email': 'E-Mail',
@@ -373,8 +393,11 @@ const de = {
   'orderSuccess.title': 'Danke',
   'orderSuccess.heading': 'Zahlung erfolgreich',
   'orderSuccess.body':
-    'Deine Zahlung ist eingegangen. Die Druckbestellung wird jetzt automatisch bei merchOne angelegt. Du erhältst in der Regel eine Bestätigung an die angegebene E-Mail.',
+    'Deine Zahlung ist eingegangen. Die Druckbestellung wird jetzt automatisch bei merchOne angelegt. Zum Kauf gehört auch das digitale Motiv — du kannst es unten speichern/teilen. Bestätigung i. d. R. per E-Mail.',
   'orderSuccess.session': 'Stripe Session: {{id}}',
+  'orderSuccess.downloadDigital': 'Digitales Bild speichern',
+  'orderSuccess.downloadBusy': 'Bild wird vorbereitet…',
+  'orderSuccess.downloadFailed': 'Download fehlgeschlagen',
   'orderSuccess.toGallery': 'Zur Galerie',
   'orderSuccess.newScan': 'Neuer Scan',
 

@@ -2,6 +2,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   Dimensions,
   InteractionManager,
   Pressable,
@@ -16,7 +18,14 @@ import { ArtTemplateComposite } from '@/components/ArtTemplateComposite';
 import { AppBottomBar } from '@/components/AppBottomBar';
 import { useAppColors } from '@/lib/appTheme';
 import { ACCOUNT_HEADER_CLEARANCE, BOTTOM_BAR_CLEARANCE, HEADER_BACK_CHIP_MIN_WIDTH } from '@/constants/Layout';
-import { ART_TEMPLATES, getArtTemplateHoles, isDualEyeTemplate } from '@/lib/artTemplates';
+import {
+  ART_TEMPLATES,
+  getArtTemplateHoles,
+  getTemplateEyeCount,
+  isDualEyeTemplate,
+  isFreeDigitalTemplate,
+  recommendsLargeCanvas,
+} from '@/lib/artTemplates';
 import { useT } from '@/lib/i18n';
 import { resolveEnhancedIrisUri } from '@/lib/aiIrisInpaint';
 import { getCatalogProducts } from '@/lib/merchOneCatalog';
@@ -27,9 +36,10 @@ import {
 import {
   rememberCheckoutSecondaryColor,
   rememberCheckoutTemplate,
-  rememberCheckoutTexture,
-  rememberCheckoutTexture2,
+  rememberCheckoutTextures,
 } from '@/lib/createStripeCheckout';
+import { shareArtwork } from '@/lib/shareArtwork';
+import { hasEnoughTextures, packTextureUris, textureUrisAsRouteParams, unpackTextureUris } from '@/lib/textureUris';
 
 export default function ArtGalleryScreen() {
   const c = useAppColors();
@@ -37,37 +47,57 @@ export default function ArtGalleryScreen() {
   const params = useLocalSearchParams<{
     textureUri?: string;
     textureUri2?: string;
+    textureUri3?: string;
+    textureUri4?: string;
+    textureUri5?: string;
     sourceUri?: string;
     irisFingerprint?: string;
   }>();
-  const textureUri = typeof params.textureUri === 'string' ? params.textureUri : undefined;
-  const textureUri2 = typeof params.textureUri2 === 'string' ? params.textureUri2 : undefined;
+  const paramUris = useMemo(
+    () =>
+      unpackTextureUris({
+        textureUri: typeof params.textureUri === 'string' ? params.textureUri : undefined,
+        textureUri2: typeof params.textureUri2 === 'string' ? params.textureUri2 : undefined,
+        textureUri3: typeof params.textureUri3 === 'string' ? params.textureUri3 : undefined,
+        textureUri4: typeof params.textureUri4 === 'string' ? params.textureUri4 : undefined,
+        textureUri5: typeof params.textureUri5 === 'string' ? params.textureUri5 : undefined,
+      }),
+    [params.textureUri, params.textureUri2, params.textureUri3, params.textureUri4, params.textureUri5]
+  );
   const sourceUri = typeof params.sourceUri === 'string' ? params.sourceUri : undefined;
   const irisFingerprint = typeof params.irisFingerprint === 'string' ? params.irisFingerprint : undefined;
-  const [resolvedTextureUri, setResolvedTextureUri] = useState<string | undefined>(textureUri);
-  const [resolvedTextureUri2, setResolvedTextureUri2] = useState<string | undefined>(textureUri2);
-  const effectiveTextureUri = resolvedTextureUri ?? textureUri;
-  const effectiveTextureUri2 = resolvedTextureUri2 ?? textureUri2;
+  const [resolvedUris, setResolvedUris] = useState<string[]>(paramUris);
+  const effectiveUris = resolvedUris.length ? resolvedUris : paramUris;
+  const effectiveTextureUri = effectiveUris[0];
+  const packed = effectiveTextureUri ? packTextureUris(effectiveUris) : null;
   const analysisUri = sourceUri ?? effectiveTextureUri;
 
   useEffect(() => {
     let cancelled = false;
     const run = async () => {
-      const primary = await resolveEnhancedIrisUri({ fingerprint: irisFingerprint, fallbackUri: textureUri });
-      const secondary = textureUri2 ? await resolveEnhancedIrisUri({ fallbackUri: textureUri2 }) : undefined;
-      if (!cancelled) {
-        setResolvedTextureUri(primary);
-        setResolvedTextureUri2(secondary);
+      if (!paramUris.length) {
+        if (!cancelled) setResolvedUris([]);
+        return;
       }
+      const next = await Promise.all(
+        paramUris.map((uri, i) =>
+          resolveEnhancedIrisUri({
+            fingerprint: i === 0 ? irisFingerprint : undefined,
+            fallbackUri: uri,
+          })
+        )
+      );
+      if (!cancelled) setResolvedUris(next.filter((u): u is string => Boolean(u)));
     };
     void run();
     return () => {
       cancelled = true;
     };
-  }, [textureUri, textureUri2, irisFingerprint]);
+  }, [paramUris, irisFingerprint]);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [secondaryColorTint, setSecondaryColorTint] = useState(true);
+  const [downloadBusy, setDownloadBusy] = useState(false);
   /** Defer grid thumbs so the large preview paints first (serial paint queue). */
   const [gridThumbsReady, setGridThumbsReady] = useState(false);
 
@@ -84,16 +114,43 @@ export default function ArtGalleryScreen() {
     [visibleTemplates, selectedId]
   );
 
-  const selectedIsDual = selected ? isDualEyeTemplate(selected) : false;
-  const canOrder = Boolean(selected && effectiveTextureUri && (!selectedIsDual || effectiveTextureUri2));
+  const neededEyes = selected ? getTemplateEyeCount(selected) : 1;
+  const selectedIsMulti = selected ? isDualEyeTemplate(selected) : false;
+  const hasAllEyes = hasEnoughTextures(effectiveUris, neededEyes);
+  const canOrder = Boolean(selected && effectiveTextureUri && hasAllEyes);
+  const canFreeDownload = Boolean(
+    selected && effectiveTextureUri && isFreeDigitalTemplate(selected) && hasAllEyes
+  );
+  const showLargeCanvasHint = Boolean(selected && recommendsLargeCanvas(selected));
+
+  const onFreeDownload = async () => {
+    if (!selected || !packed || downloadBusy) return;
+    setDownloadBusy(true);
+    try {
+      await shareArtwork({
+        ...packed,
+        template: selected,
+        secondaryColorTint,
+        title: selected.title,
+      });
+    } catch (e) {
+      Alert.alert(t('shop.downloadFailed'), e instanceof Error ? e.message : String(e));
+    } finally {
+      setDownloadBusy(false);
+    }
+  };
   const showSecondaryToggle = Boolean(selected?.multiColorTint);
 
   useEffect(() => {
     if (!visibleTemplates.length) return;
     if (visibleTemplates.find((tmpl) => tmpl.id === selectedId)) return;
-    const dual = effectiveTextureUri2 ? visibleTemplates.find((tmpl) => isDualEyeTemplate(tmpl)) : undefined;
-    setSelectedId(dual?.id ?? visibleTemplates[0]!.id);
-  }, [visibleTemplates, selectedId, effectiveTextureUri2]);
+    const multi =
+      effectiveUris.length >= 2
+        ? visibleTemplates.find((tmpl) => getTemplateEyeCount(tmpl) === effectiveUris.length) ??
+          visibleTemplates.find((tmpl) => isDualEyeTemplate(tmpl))
+        : undefined;
+    setSelectedId(multi?.id ?? visibleTemplates[0]!.id);
+  }, [visibleTemplates, selectedId, effectiveUris.length]);
 
   useEffect(() => {
     setGridThumbsReady(false);
@@ -106,7 +163,13 @@ export default function ArtGalleryScreen() {
       handle.cancel();
       if (timeout) clearTimeout(timeout);
     };
-  }, [effectiveTextureUri, effectiveTextureUri2, secondaryColorTint]);
+  }, [effectiveTextureUri, effectiveUris.join('|'), secondaryColorTint]);
+
+  const eyeBadge = (count: number) => {
+    if (count <= 1) return '';
+    if (count === 2) return ` · ${t('shop.dualBadge')}`;
+    return ` · ${t('shop.multiBadge', { count })}`;
+  };
 
   return (
     <View style={[styles.root, { backgroundColor: c.background }]}>
@@ -149,7 +212,7 @@ export default function ArtGalleryScreen() {
             <View style={[styles.grid, { justifyContent: 'flex-start', gap: gridGap }]}>
               {visibleTemplates.map((tmpl) => {
                 const active = tmpl.id === (selectedId ?? selected?.id);
-                const dual = isDualEyeTemplate(tmpl);
+                const eyes = getTemplateEyeCount(tmpl);
                 const paintThumb = !active && gridThumbsReady;
                 return (
                   <Pressable
@@ -165,11 +228,10 @@ export default function ArtGalleryScreen() {
                         opacity: pressed ? 0.92 : 1,
                       },
                     ]}>
-                    {paintThumb ? (
+                    {paintThumb && packed ? (
                       <ArtTemplateComposite
-                        key={`${tmpl.id}:${effectiveTextureUri}:${secondaryColorTint ? '1' : '0'}`}
-                        textureUri={effectiveTextureUri}
-                        textureUri2={effectiveTextureUri2}
+                        key={`${tmpl.id}:${effectiveUris.join('|')}:${secondaryColorTint ? '1' : '0'}`}
+                        {...packed}
                         template={tmpl}
                         width={thumbWidth - 2}
                         secondaryColorTint={secondaryColorTint}
@@ -187,14 +249,14 @@ export default function ArtGalleryScreen() {
                     )}
                     <Text style={[styles.thumbTitle, { color: c.text }]} numberOfLines={1}>
                       {tmpl.title}
-                      {dual ? ` · ${t('shop.dualBadge')}` : ''}
+                      {eyeBadge(eyes)}
                     </Text>
                   </Pressable>
                 );
               })}
             </View>
 
-            {selected && effectiveTextureUri ? (
+            {selected && effectiveTextureUri && packed ? (
               <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
                 <Text style={[styles.cardTitle, { color: c.text }]}>
                   {t('shop.preview', { title: selected.title })}
@@ -239,31 +301,46 @@ export default function ArtGalleryScreen() {
                 ) : null}
                 <View style={{ alignItems: 'center', marginTop: 8 }}>
                   <ArtTemplateComposite
-                    key={`preview:${selected.id}:${effectiveTextureUri}:${effectiveTextureUri2 ?? ''}:${secondaryColorTint ? '1' : '0'}`}
-                    textureUri={effectiveTextureUri}
-                    textureUri2={effectiveTextureUri2}
+                    key={`preview:${selected.id}:${effectiveUris.join('|')}:${secondaryColorTint ? '1' : '0'}`}
+                    {...packed}
                     template={selected}
                     width={cardWidth}
                     secondaryColorTint={secondaryColorTint}
                     quality="preview"
                   />
                 </View>
-                {selectedIsDual && !effectiveTextureUri2 ? (
+                {showLargeCanvasHint ? (
+                  <Text style={[styles.cardBody, { color: c.muted, marginTop: 10 }]}>
+                    {t('shop.largeCanvasHint')}
+                  </Text>
+                ) : null}
+                {selectedIsMulti && !hasAllEyes ? (
                   <View style={{ gap: 8, marginTop: 10 }}>
-                    <Text style={[styles.cardBody, { color: c.muted }]}>{t('shop.dualNeedSecond')}</Text>
+                    <Text style={[styles.cardBody, { color: c.muted }]}>
+                      {neededEyes === 2
+                        ? t('shop.dualNeedSecond')
+                        : t('shop.multiNeedMore', { count: neededEyes, have: effectiveUris.length })}
+                    </Text>
                     <Pressable
                       accessibilityRole="button"
                       onPress={() =>
                         router.push({
                           pathname: '/library',
-                          params: { pickDual: '1', textureUri: effectiveTextureUri },
+                          params: {
+                            pickCount: String(neededEyes),
+                            ...textureUrisAsRouteParams(effectiveUris),
+                          },
                         })
                       }
                       style={({ pressed }) => [
                         styles.secondaryBtn,
                         { borderColor: c.border, backgroundColor: c.surfaceAlt, opacity: pressed ? 0.9 : 1 },
                       ]}>
-                      <Text style={[styles.secondaryText, { color: c.text }]}>{t('shop.dualPickSecond')}</Text>
+                      <Text style={[styles.secondaryText, { color: c.text }]}>
+                        {neededEyes === 2
+                          ? t('shop.dualPickSecond')
+                          : t('shop.multiPickMore', { count: neededEyes })}
+                      </Text>
                     </Pressable>
                   </View>
                 ) : null}
@@ -288,21 +365,48 @@ export default function ArtGalleryScreen() {
               </View>
             ) : null}
 
+            <Text style={[styles.cardBody, { color: c.muted, marginTop: 4 }]}>{t('shop.digitalRules')}</Text>
+
+            {canFreeDownload ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={downloadBusy}
+                onPress={() => void onFreeDownload()}
+                style={({ pressed }) => [
+                  styles.secondaryBtn,
+                  {
+                    borderColor: c.border,
+                    backgroundColor: c.surface,
+                    opacity: downloadBusy ? 0.55 : pressed ? 0.9 : 1,
+                  },
+                ]}>
+                {downloadBusy ? (
+                  <ActivityIndicator color={c.tint} />
+                ) : (
+                  <Text style={[styles.secondaryText, { color: c.text }]}>{t('shop.downloadFree')}</Text>
+                )}
+              </Pressable>
+            ) : null}
+
             <Pressable
               accessibilityRole="button"
               disabled={!canOrder}
               onPress={() => {
-                if (!effectiveTextureUri || !selected) return;
+                if (!packed || !selected) return;
                 const templateId = selected.id;
-                rememberCheckoutTexture(effectiveTextureUri);
-                rememberCheckoutTexture2(effectiveTextureUri2);
+                rememberCheckoutTextures(effectiveUris);
                 rememberCheckoutTemplate(templateId);
                 rememberCheckoutSecondaryColor(secondaryColorTint);
                 const products = getCatalogProducts();
-                const defaultProduct = products.find((p) => Boolean(p.sku)) ?? products[0];
+                const prefer40 = recommendsLargeCanvas(selected);
+                const defaultProduct =
+                  (prefer40
+                    ? products.find((p) => /40/.test(p.title) && Boolean(p.sku))
+                    : undefined) ??
+                  products.find((p) => Boolean(p.sku)) ??
+                  products[0];
                 scheduleCheckoutArtworkPrefetch({
-                  textureUri: effectiveTextureUri,
-                  textureUri2: effectiveTextureUri2,
+                  ...packed,
                   templateId,
                   printAspectRatio: defaultProduct?.printAspectRatio ?? 1,
                   secondaryColorTint,
@@ -311,10 +415,10 @@ export default function ArtGalleryScreen() {
                 router.push({
                   pathname: '/checkout',
                   params: {
-                    textureUri: effectiveTextureUri,
-                    ...(effectiveTextureUri2 ? { textureUri2: effectiveTextureUri2 } : {}),
+                    ...textureUrisAsRouteParams(effectiveUris),
                     templateId,
                     secondaryColorTint: secondaryColorTint ? '1' : '0',
+                    ...(prefer40 ? { preferSizeCm: '40' } : {}),
                   },
                 });
               }}
@@ -329,8 +433,10 @@ export default function ArtGalleryScreen() {
               <Text style={styles.primaryCtaSub}>
                 {!selected
                   ? t('shop.orderSubPick')
-                  : selectedIsDual && !effectiveTextureUri2
-                    ? t('shop.orderSubNeedSecond')
+                  : selectedIsMulti && !hasAllEyes
+                    ? neededEyes === 2
+                      ? t('shop.orderSubNeedSecond')
+                      : t('shop.orderSubNeedMore', { count: neededEyes })
                     : t('shop.orderSub', { title: selected.title })}
               </Text>
             </Pressable>

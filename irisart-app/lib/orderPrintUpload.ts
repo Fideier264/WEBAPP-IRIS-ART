@@ -38,8 +38,11 @@ export async function uploadOrderPrintFile(
 
 export type UploadCheckoutArtworkInput = {
   textureUri: string;
-  /** Second iris for dual-eye templates */
   textureUri2?: string;
+  textureUri3?: string;
+  textureUri4?: string;
+  textureUri5?: string;
+  textureUris?: string[];
   templateId: string;
   outputWidth?: number;
   /** MerchOne product print aspect (width/height). Square canvas = 1. */
@@ -58,6 +61,10 @@ function artworkCacheKey(input: UploadCheckoutArtworkInput): string {
   return [
     input.textureUri,
     input.textureUri2 ?? '',
+    input.textureUri3 ?? '',
+    input.textureUri4 ?? '',
+    input.textureUri5 ?? '',
+    (input.textureUris ?? []).join('|'),
     input.templateId,
     String(input.printAspectRatio ?? 1),
     input.secondaryColorTint === false ? '0' : '1',
@@ -92,6 +99,10 @@ export async function uploadCheckoutArtwork(
   const compositeUri = await renderArtCompositeToLocalUri({
     textureUri: input.textureUri,
     textureUri2: input.textureUri2,
+    textureUri3: input.textureUri3,
+    textureUri4: input.textureUri4,
+    textureUri5: input.textureUri5,
+    textureUris: input.textureUris,
     template,
     outputWidth: input.outputWidth ?? CHECKOUT_PRINT_OUTPUT_WIDTH,
     outputAspectRatio: printAspectRatio,

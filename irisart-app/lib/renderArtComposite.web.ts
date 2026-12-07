@@ -11,8 +11,11 @@ export type { RgbColor };
 
 export type RenderArtCompositeInput = {
   textureUri: string;
-  /** Second iris for dual-eye templates */
   textureUri2?: string;
+  textureUri3?: string;
+  textureUri4?: string;
+  textureUri5?: string;
+  textureUris?: string[];
   template: ArtTemplate;
   /** Longest edge in px (default 1536). Final size follows outputAspectRatio. */
   outputWidth?: number;
@@ -89,6 +92,10 @@ export async function renderArtCompositeToLocalUri(input: RenderArtCompositeInpu
   await paintArtComposite(designCtx, {
     textureUri: input.textureUri,
     textureUri2: input.textureUri2,
+    textureUri3: input.textureUri3,
+    textureUri4: input.textureUri4,
+    textureUri5: input.textureUri5,
+    textureUris: input.textureUris,
     template: input.template,
     width: designW,
     height: designH,

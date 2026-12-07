@@ -13,6 +13,7 @@ import {
   type RgbaImage,
   type RgbColor,
 } from './artTintShared';
+import { unpackTextureUris } from './textureUris';
 import { yieldToUi } from './paintQueue';
 
 export type { RgbColor };
@@ -20,6 +21,10 @@ export type { RgbColor };
 export async function paintArtComposite(opts: {
   textureUri: string;
   textureUri2?: string;
+  textureUri3?: string;
+  textureUri4?: string;
+  textureUri5?: string;
+  textureUris?: string[];
   template: ArtTemplate;
   width: number;
   height: number;
@@ -33,6 +38,10 @@ export async function paintArtComposite(opts: {
   const {
     textureUri,
     textureUri2,
+    textureUri3,
+    textureUri4,
+    textureUri5,
+    textureUris: textureUrisOpt,
     template,
     width,
     height,
@@ -44,9 +53,14 @@ export async function paintArtComposite(opts: {
 
   const background = backgroundOpt ?? getTemplateCanvasBackground(template);
   const holes = getArtTemplateHoles(template);
-  const textureUris = [textureUri, textureUri2].filter(
-    (u): u is string => typeof u === 'string' && u.length > 0
-  );
+  const textureUris = unpackTextureUris({
+    textureUri,
+    textureUri2,
+    textureUri3,
+    textureUri4,
+    textureUri5,
+    textureUris: textureUrisOpt,
+  });
 
   // Decode iris large enough to cover the slot without upscaling blur; keep aspect ratio.
   const irisEdge = Math.max(256, Math.min(1280, Math.ceil(Math.max(width, height) * 1.25)));

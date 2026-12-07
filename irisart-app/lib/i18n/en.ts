@@ -268,6 +268,10 @@ const en: Record<TranslationKey, string> = {
   'library.dualContinue': 'Continue with 2 eyes',
   'library.dualCancel': 'Cancel',
   'library.dualNeedTwo': 'Please select exactly two irises.',
+  'library.multiShop': 'Multiple eyes',
+  'library.multiHint': 'Tap {{count}} irises (order = placement), then continue.',
+  'library.multiHintMore': 'Pick {{need}} more iris(es) ({{total}} total).',
+  'library.multiContinue': 'Continue with {{count}} eyes',
   'library.delete': 'Delete',
   'library.empty':
     'No iris saved yet. Start a new scan — finished renders are saved to your account automatically.',
@@ -280,6 +284,14 @@ const en: Record<TranslationKey, string> = {
   'shop.orderSub': 'Template: {{title}} · Size & address in the app',
   'shop.orderSubPick': 'Choose a template · Size & address in the app',
   'shop.orderSubNeedSecond': 'Two-eye template — pick a second iris in the gallery',
+  'shop.orderSubNeedMore': '{{count}}-eye template — pick more irises in the gallery',
+  'shop.downloadFree': 'Download free',
+  'shop.downloadBusy': 'Preparing image…',
+  'shop.downloadFailed': 'Download failed',
+  'shop.digitalRules':
+    'Classic (incl. Duo/Trio/Quattro/Five): free digital download. All other designs: digital image only with a canvas purchase.',
+  'shop.largeCanvasHint':
+    'Tip: for 3 or more eyes, choose the 40 × 40 cm canvas so each iris stays readable.',
   'shop.intro':
     'Templates with a transparent hole overlay your iris — scale & position from metadata.',
   'shop.filterMatch': 'Match my color',
@@ -294,9 +306,13 @@ const en: Record<TranslationKey, string> = {
   'shop.preview': 'Preview: {{title}}',
   'shop.templates': 'Templates',
   'shop.dualBadge': '2 eyes',
+  'shop.multiBadge': '{{count}} eyes',
   'shop.dualNeedSecond':
-    'This template needs two irises. Use “Two eyes” in the gallery or bring a second iris.',
+    'This template needs two irises. Use “Multiple eyes” in the gallery or bring a second iris.',
   'shop.dualPickSecond': 'Pick second iris in gallery',
+  'shop.multiNeedMore':
+    'This template needs {{count}} irises (you have {{have}}). Pick more in the gallery.',
+  'shop.multiPickMore': 'Pick {{count}} irises in gallery',
   'shop.noTemplates': 'No template for this color — choose “All templates” or add new ones.',
   'shop.colorAnalyzer': 'Color Analyzer',
   'shop.holeMeta':
@@ -311,6 +327,7 @@ const en: Record<TranslationKey, string> = {
   'checkout.noTemplate': 'No template',
   'checkout.noTemplateBody': 'Pick a template in the shop and tap “Order canvas” again.',
   'checkout.errNoSecondIris': 'Two-eye template: please select two irises in the gallery.',
+  'checkout.errNoMultiIris': 'This template needs {{count}} irises — please pick them in the gallery.',
   'checkout.canceledTitle': 'Payment canceled',
   'checkout.canceledBody': 'Choose a product, check the address, then pay again.',
   'checkout.catalogNoSku': 'Product catalog without SKU',
@@ -318,8 +335,10 @@ const en: Record<TranslationKey, string> = {
     'Demo catalog is active (source: {{source}}). Edit productCatalog.json or set EXPO_PUBLIC_MERCHONE_CATALOG and redeploy.',
   'checkout.printMotif': 'Print artwork',
   'checkout.printHint':
-    'On payment the artwork is uploaded (in higher quality) printed and sent to you',
+    'When you buy a canvas you also get the digital artwork in high quality. The motif is printed and shipped to you.',
   'checkout.pickProduct': 'Choose product',
+  'checkout.digitalIncluded':
+    'Included: digital image download after successful payment.',
   'checkout.selection': 'Selection',
   'checkout.shipping': 'Shipping address',
   'checkout.email': 'Email',
@@ -352,8 +371,11 @@ const en: Record<TranslationKey, string> = {
   'orderSuccess.title': 'Thank you',
   'orderSuccess.heading': 'Payment successful',
   'orderSuccess.body':
-    'Your payment was received. The print order is now being created automatically at merchOne. You’ll usually get a confirmation at the email you provided.',
+    'Your payment was received. The print order is being created at merchOne. Your purchase includes the digital artwork — save or share it below. You’ll usually get an email confirmation.',
   'orderSuccess.session': 'Stripe session: {{id}}',
+  'orderSuccess.downloadDigital': 'Save digital image',
+  'orderSuccess.downloadBusy': 'Preparing image…',
+  'orderSuccess.downloadFailed': 'Download failed',
   'orderSuccess.toGallery': 'To gallery',
   'orderSuccess.newScan': 'New scan',
 
