@@ -125,6 +125,9 @@ const en: Record<TranslationKey, string> = {
   'home.tip2Body': 'Primary + secondary HEX palette from the iris core.',
   'home.tip3Title': 'Artwork → Canvas',
   'home.tip3Body': 'Preview styles, then order a physical print.',
+  'home.pricingTitle': 'Pricing & downloads',
+  'home.pricingBody':
+    'Classic motifs (black/white, including Duo–Five): digital image free. All other designs: digital image only with a canvas purchase.',
   'home.cta': 'Begin Iris Scan',
   'home.foot': 'Tip: For best lighting, use the rear camera + flashlight and a mirror.',
   'home.legalPrivacy': 'Privacy',
@@ -288,10 +291,14 @@ const en: Record<TranslationKey, string> = {
   'shop.downloadFree': 'Download free',
   'shop.downloadBusy': 'Preparing image…',
   'shop.downloadFailed': 'Download failed',
+  'shop.pricingTitle': 'What costs what?',
   'shop.digitalRules':
-    'Classic (incl. Duo/Trio/Quattro/Five): free digital download. All other designs: digital image only with a canvas purchase.',
+    'Classic motifs (black/white, including Duo–Five): digital image free. All other designs: digital image only with a canvas purchase.',
   'shop.largeCanvasHint':
     'Tip: for 3 or more eyes, choose the 40 × 40 cm canvas so each iris stays readable.',
+  'shop.expandTrio': 'Trio · 3 eyes',
+  'shop.expandQuattro': 'Quattro · 4 eyes',
+  'shop.expandFive': 'Five · 5 eyes',
   'shop.intro':
     'Templates with a transparent hole overlay your iris — scale & position from metadata.',
   'shop.filterMatch': 'Match my color',

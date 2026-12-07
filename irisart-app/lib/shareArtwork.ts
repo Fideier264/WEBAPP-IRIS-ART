@@ -1,6 +1,7 @@
 import { Alert, Platform, Share } from 'react-native';
 
 import type { ArtTemplate } from '@/lib/artTemplates';
+import * as FileSystem from '@/lib/platformFileSystem';
 import { renderArtCompositeToLocalUri } from '@/lib/renderArtComposite';
 
 type ShareArtworkInput = {
@@ -15,6 +16,46 @@ type ShareArtworkInput = {
   /** Dialog / share title */
   title?: string;
 };
+
+function base64ToBlob(base64: string, mime: string): Blob {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+async function downloadOnWeb(localUri: string, filename: string): Promise<void> {
+  let blob: Blob | null = null;
+
+  // Prefer reading our own cache file as base64 (fetch(file://) is unreliable on web).
+  try {
+    const base64 = await FileSystem.readAsStringAsync(localUri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+    if (base64) blob = base64ToBlob(base64, 'image/jpeg');
+  } catch {
+    /* try fetch fallback */
+  }
+
+  if (!blob) {
+    const res = await fetch(localUri);
+    blob = await res.blob();
+  }
+
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    // Keep object URL briefly so the download can start.
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+}
 
 /**
  * Renders the selected motif and opens the system share sheet (save / AirDrop / Files).
@@ -33,19 +74,14 @@ export async function shareArtwork(input: ShareArtworkInput): Promise<void> {
     outputWidth: 1536,
   });
 
+  const filename = `irisart-${input.template.id}.jpg`;
+
   if (Platform.OS === 'web') {
     try {
-      const res = await fetch(uri);
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `irisart-${input.template.id}.jpg`;
-      a.click();
-      URL.revokeObjectURL(url);
+      await downloadOnWeb(uri, filename);
       return;
-    } catch {
-      Alert.alert('Download', 'Could not download the image in this browser.');
+    } catch (e) {
+      Alert.alert('Download', e instanceof Error ? e.message : 'Could not download the image in this browser.');
       return;
     }
   }

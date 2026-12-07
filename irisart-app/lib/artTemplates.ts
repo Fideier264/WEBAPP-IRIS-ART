@@ -174,20 +174,20 @@ export const ART_TEMPLATES: ArtTemplate[] = [
   irisScale: 1.08,
 },
 
-// —— Classic Duo (side by side) ——
+// —— Classic Duo (diagonal) ——
 classicMultiBase(
   'classic.duo.black',
   'Classic Duo Black',
-  'Zwei Iris · nebeneinander · schwarz',
+  'Zwei Iris · diagonal · schwarz',
   '#000000',
-  [classicHole(0.06, 0.28, 0.4), classicHole(0.54, 0.28, 0.4)]
+  [classicHole(0.06, 0.06, 0.44), classicHole(0.5, 0.5, 0.44)]
 ),
 classicMultiBase(
   'classic.duo.white',
   'Classic Duo White',
-  'Zwei Iris · nebeneinander · weiß',
+  'Zwei Iris · diagonal · weiß',
   '#FFFFFF',
-  [classicHole(0.06, 0.28, 0.4), classicHole(0.54, 0.28, 0.4)]
+  [classicHole(0.06, 0.06, 0.44), classicHole(0.5, 0.5, 0.44)]
 ),
 
 // —— Classic Trio (diagonal) ——
@@ -232,18 +232,18 @@ classicMultiBase(
   ]
 ),
 
-// —— Classic Five (corners + center) ——
+// —— Classic Five (corners + center, larger irises) ——
 classicMultiBase(
   'classic.five.black',
   'Classic Five Black',
   'Fünf Iris · Viereck + Mitte · schwarz · empfohlen: 40×40 cm',
   '#000000',
   [
-    classicHole(0.04, 0.04, 0.32),
-    classicHole(0.64, 0.04, 0.32),
-    classicHole(0.04, 0.64, 0.32),
-    classicHole(0.64, 0.64, 0.32),
-    classicHole(0.34, 0.34, 0.32),
+    classicHole(0.01, 0.01, 0.4),
+    classicHole(0.59, 0.01, 0.4),
+    classicHole(0.01, 0.59, 0.4),
+    classicHole(0.59, 0.59, 0.4),
+    classicHole(0.3, 0.3, 0.4),
   ]
 ),
 classicMultiBase(
@@ -252,11 +252,11 @@ classicMultiBase(
   'Fünf Iris · Viereck + Mitte · weiß · empfohlen: 40×40 cm',
   '#FFFFFF',
   [
-    classicHole(0.04, 0.04, 0.32),
-    classicHole(0.64, 0.04, 0.32),
-    classicHole(0.04, 0.64, 0.32),
-    classicHole(0.64, 0.64, 0.32),
-    classicHole(0.34, 0.34, 0.32),
+    classicHole(0.01, 0.01, 0.4),
+    classicHole(0.59, 0.01, 0.4),
+    classicHole(0.01, 0.59, 0.4),
+    classicHole(0.59, 0.59, 0.4),
+    classicHole(0.3, 0.3, 0.4),
   ]
 ),
 

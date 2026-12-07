@@ -127,6 +127,9 @@ const de = {
   'home.tip2Body': 'Primäre und sekundäre HEX-Palette aus dem Iris-Kern.',
   'home.tip3Title': 'Kunstwerk → Leinwand',
   'home.tip3Body': 'Styles wählen, dann physischen Druck bestellen.',
+  'home.pricingTitle': 'Preise & Downloads',
+  'home.pricingBody':
+    'Classic-Motive (Schwarz/Weiß, auch Duo–Fünf): digitales Bild gratis. Alle anderen Designs: digitales Bild nur zusammen mit Leinwand-Kauf.',
   'home.cta': 'Iris-Scan starten',
   'home.foot': 'Tipp: Beste Ergebnisse mit Rückkamera, Blitz und Spiegel.',
   'home.legalPrivacy': 'Datenschutz',
@@ -301,10 +304,14 @@ const de = {
   'shop.downloadFree': 'Gratis herunterladen',
   'shop.downloadBusy': 'Bild wird vorbereitet…',
   'shop.downloadFailed': 'Download fehlgeschlagen',
+  'shop.pricingTitle': 'Was kostet was?',
   'shop.digitalRules':
-    'Classic (auch Duo/Trio/Quattro/Fünf): gratis als digitales Bild. Alle anderen Designs: digitales Bild nur zusammen mit Leinwand-Kauf.',
+    'Classic-Motive (Schwarz/Weiß, auch Duo–Fünf): digitales Bild gratis. Alle anderen Designs: digitales Bild nur zusammen mit dem Leinwand-Kauf.',
   'shop.largeCanvasHint':
     'Empfehlung: Bei 3 oder mehr Augen die 40 × 40 cm Leinwand wählen — so bleibt jede Iris gut lesbar.',
+  'shop.expandTrio': 'Trio · 3 Augen',
+  'shop.expandQuattro': 'Quattro · 4 Augen',
+  'shop.expandFive': 'Fünf · 5 Augen',
   'shop.intro':
     'Templates mit transparentem Loch legen sich über deine Iris — Skalierung & Position aus den Metadaten.',
   'shop.filterMatch': 'Passend zur Farbe',

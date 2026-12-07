@@ -25,6 +25,7 @@ import {
   isDualEyeTemplate,
   isFreeDigitalTemplate,
   recommendsLargeCanvas,
+  type ArtTemplate,
 } from '@/lib/artTemplates';
 import { useT } from '@/lib/i18n';
 import { resolveEnhancedIrisUri } from '@/lib/aiIrisInpaint';
@@ -40,6 +41,12 @@ import {
 } from '@/lib/createStripeCheckout';
 import { shareArtwork } from '@/lib/shareArtwork';
 import { hasEnoughTextures, packTextureUris, textureUrisAsRouteParams, unpackTextureUris } from '@/lib/textureUris';
+
+const COLLAPSIBLE_EYE_COUNTS = [3, 4, 5] as const;
+
+function isCollapsibleClassic(template: ArtTemplate): boolean {
+  return template.id.startsWith('classic.') && getTemplateEyeCount(template) >= 3;
+}
 
 export default function ArtGalleryScreen() {
   const c = useAppColors();
@@ -98,8 +105,8 @@ export default function ArtGalleryScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [secondaryColorTint, setSecondaryColorTint] = useState(true);
   const [downloadBusy, setDownloadBusy] = useState(false);
-  /** Defer grid thumbs so the large preview paints first (serial paint queue). */
   const [gridThumbsReady, setGridThumbsReady] = useState(false);
+  const [expandedEyes, setExpandedEyes] = useState<Partial<Record<number, boolean>>>({});
 
   const screenW = Dimensions.get('window').width;
   const cardWidth = Math.min(280, screenW - 48);
@@ -107,24 +114,48 @@ export default function ArtGalleryScreen() {
   const gridGap = 8;
   const thumbWidth = Math.floor((screenW - 36 - gridGap * (templateCols - 1)) / templateCols);
 
-  const visibleTemplates = ART_TEMPLATES;
+  const allTemplates = ART_TEMPLATES;
+  const classicPrimary = useMemo(
+    () =>
+      allTemplates.filter(
+        (tmpl) => tmpl.id.startsWith('classic.') && getTemplateEyeCount(tmpl) < 3
+      ),
+    [allTemplates]
+  );
+  const styledTemplates = useMemo(
+    () => allTemplates.filter((tmpl) => !tmpl.id.startsWith('classic.')),
+    [allTemplates]
+  );
+  const collapsibleGroups = useMemo(
+    () =>
+      COLLAPSIBLE_EYE_COUNTS.map((eyes) => ({
+        eyes,
+        templates: allTemplates.filter(
+          (tmpl) => tmpl.id.startsWith('classic.') && getTemplateEyeCount(tmpl) === eyes
+        ),
+      })).filter((g) => g.templates.length > 0),
+    [allTemplates]
+  );
 
   const selected = useMemo(
-    () => visibleTemplates.find((tmpl) => tmpl.id === selectedId) ?? visibleTemplates[0] ?? null,
-    [visibleTemplates, selectedId]
+    () =>
+      allTemplates.find((tmpl) => tmpl.id === selectedId) ??
+      classicPrimary[0] ??
+      allTemplates[0] ??
+      null,
+    [allTemplates, classicPrimary, selectedId]
   );
 
   const neededEyes = selected ? getTemplateEyeCount(selected) : 1;
   const selectedIsMulti = selected ? isDualEyeTemplate(selected) : false;
   const hasAllEyes = hasEnoughTextures(effectiveUris, neededEyes);
+  const selectedIsClassic = Boolean(selected && isFreeDigitalTemplate(selected));
   const canOrder = Boolean(selected && effectiveTextureUri && hasAllEyes);
-  const canFreeDownload = Boolean(
-    selected && effectiveTextureUri && isFreeDigitalTemplate(selected) && hasAllEyes
-  );
+  const canFreeDownload = Boolean(selectedIsClassic && effectiveTextureUri && hasAllEyes);
   const showLargeCanvasHint = Boolean(selected && recommendsLargeCanvas(selected));
 
   const onFreeDownload = async () => {
-    if (!selected || !packed || downloadBusy) return;
+    if (!selected || !packed || downloadBusy || !selectedIsClassic) return;
     setDownloadBusy(true);
     try {
       await shareArtwork({
@@ -142,15 +173,21 @@ export default function ArtGalleryScreen() {
   const showSecondaryToggle = Boolean(selected?.multiColorTint);
 
   useEffect(() => {
-    if (!visibleTemplates.length) return;
-    if (visibleTemplates.find((tmpl) => tmpl.id === selectedId)) return;
+    if (!allTemplates.length) return;
+    if (allTemplates.find((tmpl) => tmpl.id === selectedId)) return;
     const multi =
       effectiveUris.length >= 2
-        ? visibleTemplates.find((tmpl) => getTemplateEyeCount(tmpl) === effectiveUris.length) ??
-          visibleTemplates.find((tmpl) => isDualEyeTemplate(tmpl))
+        ? allTemplates.find((tmpl) => getTemplateEyeCount(tmpl) === effectiveUris.length) ??
+          allTemplates.find((tmpl) => isDualEyeTemplate(tmpl))
         : undefined;
-    setSelectedId(multi?.id ?? visibleTemplates[0]!.id);
-  }, [visibleTemplates, selectedId, effectiveUris.length]);
+    setSelectedId(multi?.id ?? classicPrimary[0]?.id ?? allTemplates[0]!.id);
+  }, [allTemplates, classicPrimary, selectedId, effectiveUris.length]);
+
+  useEffect(() => {
+    if (!selected || !isCollapsibleClassic(selected)) return;
+    const eyes = getTemplateEyeCount(selected);
+    setExpandedEyes((prev) => (prev[eyes] ? prev : { ...prev, [eyes]: true }));
+  }, [selected]);
 
   useEffect(() => {
     setGridThumbsReady(false);
@@ -169,6 +206,57 @@ export default function ArtGalleryScreen() {
     if (count <= 1) return '';
     if (count === 2) return ` · ${t('shop.dualBadge')}`;
     return ` · ${t('shop.multiBadge', { count })}`;
+  };
+
+  const groupLabel = (eyes: number) => {
+    if (eyes === 3) return t('shop.expandTrio');
+    if (eyes === 4) return t('shop.expandQuattro');
+    return t('shop.expandFive');
+  };
+
+  const renderThumb = (tmpl: ArtTemplate) => {
+    const active = tmpl.id === (selectedId ?? selected?.id);
+    const eyes = getTemplateEyeCount(tmpl);
+    const paintThumb = !active && gridThumbsReady;
+    return (
+      <Pressable
+        key={tmpl.id}
+        accessibilityRole="button"
+        onPress={() => setSelectedId(tmpl.id)}
+        style={({ pressed }) => [
+          styles.thumbWrap,
+          {
+            width: thumbWidth,
+            borderColor: active ? c.tint : c.border,
+            backgroundColor: c.surfaceAlt,
+            opacity: pressed ? 0.92 : 1,
+          },
+        ]}>
+        {paintThumb && packed ? (
+          <ArtTemplateComposite
+            key={`${tmpl.id}:${effectiveUris.join('|')}:${secondaryColorTint ? '1' : '0'}`}
+            {...packed}
+            template={tmpl}
+            width={thumbWidth - 2}
+            secondaryColorTint={secondaryColorTint}
+            quality="thumb"
+          />
+        ) : (
+          <View
+            style={{
+              width: thumbWidth - 2,
+              height: (thumbWidth - 2) / tmpl.aspectRatio,
+              backgroundColor: '#1a1a1f',
+              borderRadius: 10,
+            }}
+          />
+        )}
+        <Text style={[styles.thumbTitle, { color: c.text }]} numberOfLines={1}>
+          {tmpl.title}
+          {eyeBadge(eyes)}
+        </Text>
+      </Pressable>
+    );
   };
 
   return (
@@ -208,53 +296,53 @@ export default function ArtGalleryScreen() {
             style={{ flex: 1 }}
             contentContainerStyle={styles.scroll}
             showsVerticalScrollIndicator={false}>
+            <View style={[styles.pricingCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+              <Text style={[styles.pricingTitle, { color: c.text }]}>{t('shop.pricingTitle')}</Text>
+              <Text style={[styles.pricingBody, { color: c.pageText }]}>{t('shop.digitalRules')}</Text>
+            </View>
+
             <Text style={[styles.sectionLabel, { color: c.pageText }]}>{t('shop.templates')}</Text>
             <View style={[styles.grid, { justifyContent: 'flex-start', gap: gridGap }]}>
-              {visibleTemplates.map((tmpl) => {
-                const active = tmpl.id === (selectedId ?? selected?.id);
-                const eyes = getTemplateEyeCount(tmpl);
-                const paintThumb = !active && gridThumbsReady;
-                return (
+              {classicPrimary.map((tmpl) => renderThumb(tmpl))}
+            </View>
+
+            {collapsibleGroups.map((group) => {
+              const open = Boolean(expandedEyes[group.eyes]);
+              return (
+                <View key={`eyes-${group.eyes}`} style={styles.expandBlock}>
                   <Pressable
-                    key={tmpl.id}
                     accessibilityRole="button"
-                    onPress={() => setSelectedId(tmpl.id)}
+                    accessibilityState={{ expanded: open }}
+                    onPress={() =>
+                      setExpandedEyes((prev) => ({ ...prev, [group.eyes]: !prev[group.eyes] }))
+                    }
                     style={({ pressed }) => [
-                      styles.thumbWrap,
+                      styles.expandHeader,
                       {
-                        width: thumbWidth,
-                        borderColor: active ? c.tint : c.border,
-                        backgroundColor: c.surfaceAlt,
+                        borderColor: c.border,
+                        backgroundColor: c.surface,
                         opacity: pressed ? 0.92 : 1,
                       },
                     ]}>
-                    {paintThumb && packed ? (
-                      <ArtTemplateComposite
-                        key={`${tmpl.id}:${effectiveUris.join('|')}:${secondaryColorTint ? '1' : '0'}`}
-                        {...packed}
-                        template={tmpl}
-                        width={thumbWidth - 2}
-                        secondaryColorTint={secondaryColorTint}
-                        quality="thumb"
-                      />
-                    ) : (
-                      <View
-                        style={{
-                          width: thumbWidth - 2,
-                          height: (thumbWidth - 2) / tmpl.aspectRatio,
-                          backgroundColor: '#1a1a1f',
-                          borderRadius: 10,
-                        }}
-                      />
-                    )}
-                    <Text style={[styles.thumbTitle, { color: c.text }]} numberOfLines={1}>
-                      {tmpl.title}
-                      {eyeBadge(eyes)}
+                    <Text style={[styles.expandHeaderText, { color: c.text }]}>
+                      {groupLabel(group.eyes)}
                     </Text>
+                    <Text style={[styles.expandChevron, { color: c.muted }]}>{open ? '▴' : '▾'}</Text>
                   </Pressable>
-                );
-              })}
-            </View>
+                  {open ? (
+                    <View style={[styles.grid, { justifyContent: 'flex-start', gap: gridGap }]}>
+                      {group.templates.map((tmpl) => renderThumb(tmpl))}
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+
+            {styledTemplates.length ? (
+              <View style={[styles.grid, { justifyContent: 'flex-start', gap: gridGap }]}>
+                {styledTemplates.map((tmpl) => renderThumb(tmpl))}
+              </View>
+            ) : null}
 
             {selected && effectiveTextureUri && packed ? (
               <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
@@ -364,8 +452,6 @@ export default function ArtGalleryScreen() {
                 ) : null}
               </View>
             ) : null}
-
-            <Text style={[styles.cardBody, { color: c.muted, marginTop: 4 }]}>{t('shop.digitalRules')}</Text>
 
             {canFreeDownload ? (
               <Pressable
@@ -486,6 +572,15 @@ const styles = StyleSheet.create({
   chipText: { fontSize: 13.5, fontWeight: '650' },
   hTitle: { flex: 1, fontSize: 16, fontWeight: '800', textAlign: 'center' },
   scroll: { paddingBottom: BOTTOM_BAR_CLEARANCE, gap: 14 },
+  pricingCard: {
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  pricingTitle: { fontSize: 17, fontWeight: '850' },
+  pricingBody: { fontSize: 15.5, lineHeight: 22, fontWeight: '600' },
   primaryCta: {
     borderRadius: 18,
     paddingVertical: 16,
@@ -504,6 +599,18 @@ const styles = StyleSheet.create({
   cardBody: { fontSize: 13.5, lineHeight: 19 },
   sectionLabel: { fontSize: 15, fontWeight: '850', marginTop: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  expandBlock: { gap: 8 },
+  expandHeader: {
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  expandHeaderText: { fontSize: 14.5, fontWeight: '800' },
+  expandChevron: { fontSize: 16, fontWeight: '700' },
   thumbWrap: {
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,

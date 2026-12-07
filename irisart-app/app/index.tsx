@@ -88,6 +88,20 @@ export default function OnboardingScreen() {
             <Row title={t('home.tip3Title')} body={t('home.tip3Body')} compact={compact} darkPage={c.isDarkPage} />
           </View>
 
+          <View
+            style={[
+              styles.pricingCard,
+              compact && styles.pricingCardCompact,
+              { backgroundColor: c.surface, borderColor: c.border },
+            ]}>
+            <Text style={[styles.pricingTitle, compact && styles.pricingTitleCompact, { color: c.pageText }]}>
+              {t('home.pricingTitle')}
+            </Text>
+            <Text style={[styles.pricingBody, compact && styles.pricingBodyCompact, { color: c.pageText }]}>
+              {t('home.pricingBody')}
+            </Text>
+          </View>
+
           <LegalDisclaimer variant="home" compact />
 
           {deferred && !hasConsent ? (
@@ -204,6 +218,18 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   cardCompact: { padding: 12, gap: 8 },
+  pricingCard: {
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+  },
+  pricingCardCompact: { paddingVertical: 13, paddingHorizontal: 14, gap: 6 },
+  pricingTitle: { fontSize: 17, fontWeight: '850' },
+  pricingTitleCompact: { fontSize: 15.5 },
+  pricingBody: { fontSize: 15, lineHeight: 22, fontWeight: '600' },
+  pricingBodyCompact: { fontSize: 14, lineHeight: 20 },
   row: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 3, borderWidth: StyleSheet.hairlineWidth },
   rowText: { flex: 1, gap: 2 },
