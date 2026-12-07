@@ -98,7 +98,10 @@ export default function OnboardingScreen() {
               {t('home.pricingTitle')}
             </Text>
             <Text style={[styles.pricingBody, compact && styles.pricingBodyCompact, { color: c.pageText }]}>
-              {t('home.pricingBody')}
+              {t('home.pricingClassic')}
+            </Text>
+            <Text style={[styles.pricingBody, compact && styles.pricingBodyCompact, { color: c.pageText }]}>
+              {t('home.pricingOther')}
             </Text>
           </View>
 

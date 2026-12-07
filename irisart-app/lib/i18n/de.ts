@@ -128,8 +128,8 @@ const de = {
   'home.tip3Title': 'Kunstwerk → Leinwand',
   'home.tip3Body': 'Styles wählen, dann physischen Druck bestellen.',
   'home.pricingTitle': 'Preise & Downloads',
-  'home.pricingBody':
-    'Classic-Motive (Schwarz/Weiß, auch Duo–Fünf): digitales Bild gratis. Alle anderen Designs: digitales Bild nur zusammen mit Leinwand-Kauf.',
+  'home.pricingClassic': 'Classic-Motive: digitales Bild ist gratis',
+  'home.pricingOther': 'Alle anderen Designs: digitales Bild kommt mit dem Leinwand-Kauf',
   'home.cta': 'Iris-Scan starten',
   'home.foot': 'Tipp: Beste Ergebnisse mit Rückkamera, Blitz und Spiegel.',
   'home.legalPrivacy': 'Datenschutz',
@@ -305,8 +305,10 @@ const de = {
   'shop.downloadBusy': 'Bild wird vorbereitet…',
   'shop.downloadFailed': 'Download fehlgeschlagen',
   'shop.pricingTitle': 'Was kostet was?',
+  'shop.digitalRulesClassic': 'Classic-Motive: digitales Bild ist gratis',
+  'shop.digitalRulesOther': 'Alle anderen Designs: digitales Bild kommt mit dem Leinwand-Kauf',
   'shop.digitalRules':
-    'Classic-Motive (Schwarz/Weiß, auch Duo–Fünf): digitales Bild gratis. Alle anderen Designs: digitales Bild nur zusammen mit dem Leinwand-Kauf.',
+    'Classic-Motive: digitales Bild ist gratis. Alle anderen Designs: digitales Bild kommt mit dem Leinwand-Kauf.',
   'shop.largeCanvasHint':
     'Empfehlung: Bei 3 oder mehr Augen die 40 × 40 cm Leinwand wählen — so bleibt jede Iris gut lesbar.',
   'shop.expandTrio': 'Trio · 3 Augen',

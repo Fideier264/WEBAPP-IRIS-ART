@@ -115,15 +115,8 @@ export default function ArtGalleryScreen() {
   const thumbWidth = Math.floor((screenW - 36 - gridGap * (templateCols - 1)) / templateCols);
 
   const allTemplates = ART_TEMPLATES;
-  const classicPrimary = useMemo(
-    () =>
-      allTemplates.filter(
-        (tmpl) => tmpl.id.startsWith('classic.') && getTemplateEyeCount(tmpl) < 3
-      ),
-    [allTemplates]
-  );
-  const styledTemplates = useMemo(
-    () => allTemplates.filter((tmpl) => !tmpl.id.startsWith('classic.')),
+  const mainTemplates = useMemo(
+    () => allTemplates.filter((tmpl) => !isCollapsibleClassic(tmpl)),
     [allTemplates]
   );
   const collapsibleGroups = useMemo(
@@ -140,10 +133,10 @@ export default function ArtGalleryScreen() {
   const selected = useMemo(
     () =>
       allTemplates.find((tmpl) => tmpl.id === selectedId) ??
-      classicPrimary[0] ??
+      mainTemplates[0] ??
       allTemplates[0] ??
       null,
-    [allTemplates, classicPrimary, selectedId]
+    [allTemplates, mainTemplates, selectedId]
   );
 
   const neededEyes = selected ? getTemplateEyeCount(selected) : 1;
@@ -180,8 +173,8 @@ export default function ArtGalleryScreen() {
         ? allTemplates.find((tmpl) => getTemplateEyeCount(tmpl) === effectiveUris.length) ??
           allTemplates.find((tmpl) => isDualEyeTemplate(tmpl))
         : undefined;
-    setSelectedId(multi?.id ?? classicPrimary[0]?.id ?? allTemplates[0]!.id);
-  }, [allTemplates, classicPrimary, selectedId, effectiveUris.length]);
+    setSelectedId(multi?.id ?? mainTemplates[0]?.id ?? allTemplates[0]!.id);
+  }, [allTemplates, mainTemplates, selectedId, effectiveUris.length]);
 
   useEffect(() => {
     if (!selected || !isCollapsibleClassic(selected)) return;
@@ -298,12 +291,13 @@ export default function ArtGalleryScreen() {
             showsVerticalScrollIndicator={false}>
             <View style={[styles.pricingCard, { backgroundColor: c.surface, borderColor: c.border }]}>
               <Text style={[styles.pricingTitle, { color: c.text }]}>{t('shop.pricingTitle')}</Text>
-              <Text style={[styles.pricingBody, { color: c.pageText }]}>{t('shop.digitalRules')}</Text>
+              <Text style={[styles.pricingBody, { color: c.pageText }]}>{t('shop.digitalRulesClassic')}</Text>
+              <Text style={[styles.pricingBody, { color: c.pageText }]}>{t('shop.digitalRulesOther')}</Text>
             </View>
 
             <Text style={[styles.sectionLabel, { color: c.pageText }]}>{t('shop.templates')}</Text>
             <View style={[styles.grid, { justifyContent: 'flex-start', gap: gridGap }]}>
-              {classicPrimary.map((tmpl) => renderThumb(tmpl))}
+              {mainTemplates.map((tmpl) => renderThumb(tmpl))}
             </View>
 
             {collapsibleGroups.map((group) => {
@@ -337,12 +331,6 @@ export default function ArtGalleryScreen() {
                 </View>
               );
             })}
-
-            {styledTemplates.length ? (
-              <View style={[styles.grid, { justifyContent: 'flex-start', gap: gridGap }]}>
-                {styledTemplates.map((tmpl) => renderThumb(tmpl))}
-              </View>
-            ) : null}
 
             {selected && effectiveTextureUri && packed ? (
               <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>

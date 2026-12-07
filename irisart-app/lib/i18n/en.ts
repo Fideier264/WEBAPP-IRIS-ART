@@ -126,8 +126,8 @@ const en: Record<TranslationKey, string> = {
   'home.tip3Title': 'Artwork → Canvas',
   'home.tip3Body': 'Preview styles, then order a physical print.',
   'home.pricingTitle': 'Pricing & downloads',
-  'home.pricingBody':
-    'Classic motifs (black/white, including Duo–Five): digital image free. All other designs: digital image only with a canvas purchase.',
+  'home.pricingClassic': 'Classic motifs: digital image is free',
+  'home.pricingOther': 'All other designs: digital image comes with a canvas purchase',
   'home.cta': 'Begin Iris Scan',
   'home.foot': 'Tip: For best lighting, use the rear camera + flashlight and a mirror.',
   'home.legalPrivacy': 'Privacy',
@@ -292,8 +292,10 @@ const en: Record<TranslationKey, string> = {
   'shop.downloadBusy': 'Preparing image…',
   'shop.downloadFailed': 'Download failed',
   'shop.pricingTitle': 'What costs what?',
+  'shop.digitalRulesClassic': 'Classic motifs: digital image is free',
+  'shop.digitalRulesOther': 'All other designs: digital image comes with a canvas purchase',
   'shop.digitalRules':
-    'Classic motifs (black/white, including Duo–Five): digital image free. All other designs: digital image only with a canvas purchase.',
+    'Classic motifs: digital image is free. All other designs: digital image comes with a canvas purchase.',
   'shop.largeCanvasHint':
     'Tip: for 3 or more eyes, choose the 40 × 40 cm canvas so each iris stays readable.',
   'shop.expandTrio': 'Trio · 3 eyes',
