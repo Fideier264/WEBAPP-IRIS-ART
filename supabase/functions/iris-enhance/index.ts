@@ -2,6 +2,10 @@
 // Gemini native image (Nano Banana / flash-image): iris edit → base64 image.
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
+import {
+  assertHumanEyeOrThrow,
+  NoEyeDetectedError,
+} from "../_shared/detectEye.ts";
 
 const NANO_BANANA_2_API_KEY = Deno.env.get("NANO_BANANA_2_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -958,6 +962,11 @@ serve(async (req) => {
     });
 
     const input = await fetchImageAsBase64(body.imageUrl);
+    await assertHumanEyeOrThrow({
+      apiKey: NANO_BANANA_2_API_KEY,
+      base64: input.base64,
+      mimeType: input.mimeType,
+    });
     const colorHintsPromise = getColorHintsFromEyeProfiles(input.fingerprint);
     let seed = 1;
     let seedUsed: number | null = null;
@@ -998,6 +1007,17 @@ serve(async (req) => {
     );
   } catch (e) {
     console.error("iris-enhance: failed", { message: e instanceof Error ? e.message : String(e) });
+    if (e instanceof NoEyeDetectedError || String((e as Error)?.message ?? e).includes("NO_EYE_DETECTED")) {
+      return json(
+        {
+          ok: false,
+          error: "NO_EYE_DETECTED",
+          code: "NO_EYE_DETECTED",
+          detail: e instanceof Error ? e.message : String(e),
+        },
+        { status: 200, headers: cors },
+      );
+    }
     const msg = e instanceof Error ? e.message : String(e);
     return json(
       { ok: false, error: msg },

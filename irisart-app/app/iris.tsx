@@ -10,6 +10,7 @@ import { AppBottomBar } from '@/components/AppBottomBar';
 import { ACCOUNT_HEADER_CLEARANCE, BOTTOM_BAR_CLEARANCE, HEADER_BACK_CHIP_MIN_WIDTH } from '@/constants/Layout';
 import { enhanceIrisTextureWithInpaint } from '@/lib/aiIrisInpaint';
 import { useT } from '@/lib/i18n';
+import { isNoEyeDetectedError } from '@/lib/noEyeDetected';
 import { useAiDataConsent } from '@/lib/useAiDataConsent';
 
 type Status =
@@ -66,7 +67,7 @@ export default function IrisPrepScreen() {
         console.warn('iris enhance failed', e instanceof Error ? e.message : String(e));
         setStatus({
           kind: 'error',
-          message: t('iris.enhanceFailed'),
+          message: isNoEyeDetectedError(e) ? t('iris.noEyeDetected') : t('iris.enhanceFailed'),
         });
       }
     };

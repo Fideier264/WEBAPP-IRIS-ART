@@ -19,6 +19,7 @@ import {
   type IrisAnalysis,
 } from '@/lib/analyzeIris';
 import { useLocale, useT } from '@/lib/i18n';
+import { isNoEyeDetectedError } from '@/lib/noEyeDetected';
 import { useAiDataConsent } from '@/lib/useAiDataConsent';
 import { getUserIrisAnalysis, saveUserIrisAnalysis } from '@/lib/userIrisLibrary';
 
@@ -123,7 +124,10 @@ export default function ResultsScreen() {
         await finish(result);
       } catch (e) {
         if (cancelled) return;
-        setStatus({ kind: 'error', message: e instanceof Error ? e.message : t('results.failed') });
+        setStatus({
+          kind: 'error',
+          message: isNoEyeDetectedError(e) ? t('iris.noEyeDetected') : t('results.failed'),
+        });
       }
     };
     run();

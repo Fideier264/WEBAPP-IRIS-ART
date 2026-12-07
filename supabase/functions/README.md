@@ -29,6 +29,24 @@ Generative Modelle bleiben **nicht zu 100 % deterministisch** (Google garantie
 
 Die Analyse speichert zusätzlich `primary_hex` und `color_category` im `analysis`-Objekt (aus dominanter Irisfarbe abgeleitet). `iris-enhance` nutzt diese Werte zur Farbkorrektur im Prompt (Lichtstich ignorieren, Basisfarbe strikt halten).
 
+### Eye gate (`detectEye` — shared)
+
+Before **`iris-enhance`** / **`iris-analyze`** run a cheap Gemini vision check: the crop must clearly show a **human iris**. Otherwise the function returns `{ ok: false, code: "NO_EYE_DETECTED" }` and the app shows a retake message (no fake eye art from random photos).
+
+| Secret (optional) | Standard | Bedeutung |
+|-------------------|----------|-----------|
+| `GEMINI_EYE_DETECT` | an | `0` / `false` / `off` skips the gate (debug only). |
+| `GEMINI_EYE_DETECT_MODEL` | `gemini-2.5-flash` | Vision model for the check. |
+| `GEMINI_EYE_DETECT_MIN_CONFIDENCE` | `0.55` | Minimum confidence (0–1) to accept. |
+| `GEMINI_EYE_DETECT_FAIL_OPEN` | aus | If `1`, API parse/HTTP failures allow the image through (not recommended in production). |
+
+Deploy both functions after changing `_shared/detectEye.ts`:
+
+```bash
+npx supabase functions deploy iris-enhance
+npx supabase functions deploy iris-analyze
+```
+
 ### `iris-enhance` (Nano Banana / Iris-Bild)
 
 | Secret (optional) | Standard | Bedeutung |

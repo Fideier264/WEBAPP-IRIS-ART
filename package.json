@@ -17,5 +17,8 @@
   },
   "devDependencies": {
     "supabase": "^2.83.0"
+  },
+  "overrides": {
+    "proxy-addr": "2.0.8"
   }
 }

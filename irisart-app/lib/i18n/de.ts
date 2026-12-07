@@ -210,6 +210,8 @@ const de = {
   'iris.retake': 'Foto erneut aufnehmen',
   'iris.missingPhoto': 'Kein Foto vorhanden.',
   'iris.enhanceFailed': 'Iris-Veredelung fehlgeschlagen.',
+  'iris.noEyeDetected':
+    'Kein Auge erkannt. Bitte ein klares Nahaufnahme-Foto deines Auges machen (Iris sichtbar) und erneut versuchen.',
   'iris.billingDepleted':
     'KI-Guthaben aufgebraucht. Bitte in Google AI Studio Credits aufladen (Projekt-Billing für NANO_BANANA_2_API_KEY).',
   'iris.quotaExceeded': 'KI-Kontingent oder Rate-Limit erreicht. Bitte später erneut versuchen.',

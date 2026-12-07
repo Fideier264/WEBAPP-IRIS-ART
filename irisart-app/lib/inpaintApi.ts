@@ -1,4 +1,5 @@
 import { extractStatus, invokeEdgeFunction } from './invokeEdgeFunction';
+import { throwIfNoEyeDetectedPayload } from './noEyeDetected';
 
 export const IRIS_NANO_BANANA_ART_STYLE = 'iris_nanobanana_v1';
 
@@ -76,10 +77,18 @@ export async function requestNanoBananaIris({
   }
 
   const data = invoke.data as
-    | { ok?: boolean; outputBase64?: string; mimeType?: string; outputUrl?: string; error?: string }
+    | {
+        ok?: boolean;
+        outputBase64?: string;
+        mimeType?: string;
+        outputUrl?: string;
+        error?: string;
+        code?: string;
+      }
     | null;
 
   if (!data) throw new Error('Nano Banana generation failed (no response data).');
+  throwIfNoEyeDetectedPayload(data);
   if (data.ok === false) throw new Error(data.error ?? 'Nano Banana generation failed.');
   if (data.outputBase64) {
     return { kind: 'base64' as const, outputBase64: data.outputBase64, mimeType: data.mimeType ?? 'image/png' };

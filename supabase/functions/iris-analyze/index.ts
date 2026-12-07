@@ -2,6 +2,10 @@
 // Gemini Vision: structured iris color + rarity-style narrative (fictional stats) + HEX palette.
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
+import {
+  assertHumanEyeOrThrow,
+  NoEyeDetectedError,
+} from "../_shared/detectEye.ts";
 
 const NANO_BANANA_2_API_KEY = Deno.env.get("NANO_BANANA_2_API_KEY");
 // 2.0-* models are deprecated for new keys; 2.5 Flash is the current fast vision+JSON choice.
@@ -655,6 +659,11 @@ serve(async (req) => {
   try {
     console.log("iris-analyze: request", { hasImageUrl: true, locale });
     const input = await fetchImageAsBase64(body.imageUrl);
+    await assertHumanEyeOrThrow({
+      apiKey: NANO_BANANA_2_API_KEY!,
+      base64: input.base64,
+      mimeType: input.mimeType,
+    });
     const fingerprint = await sha256Hex(input.rawBytes);
     const cacheKey = cacheKeyForLocale(fingerprint, locale);
     console.log("iris-analyze: bytes", input.bytes, "fingerprint", fingerprint.slice(0, 12) + "…", "locale", locale);
@@ -691,6 +700,17 @@ serve(async (req) => {
     );
   } catch (e) {
     console.error("iris-analyze: failed", { message: e instanceof Error ? e.message : String(e) });
+    if (e instanceof NoEyeDetectedError || String((e as Error)?.message ?? e).includes("NO_EYE_DETECTED")) {
+      return json(
+        {
+          ok: false,
+          error: "NO_EYE_DETECTED",
+          code: "NO_EYE_DETECTED",
+          detail: e instanceof Error ? e.message : String(e),
+        },
+        { status: 200, headers: cors },
+      );
+    }
     const msg = e instanceof Error ? e.message : String(e);
     return json({ ok: false, error: msg }, { status: 200, headers: cors });
   }

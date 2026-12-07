@@ -4,6 +4,7 @@ import * as FileSystem from '@/lib/platformFileSystem';
 import { uploadTempImage } from './aiEnhance';
 import { extractIrisPaletteFromUri } from './extractIrisPalette';
 import { invokeEdgeFunction } from './invokeEdgeFunction';
+import { throwIfNoEyeDetectedPayload } from './noEyeDetected';
 
 /** Structured copy from Edge Function `iris-analyze` (German narrative + HEX list). */
 export type IrisGeminiDetails = {
@@ -283,6 +284,7 @@ async function requestIrisAnalyze(
       lastError = new Error('Iris analysis failed (no response data).');
       continue;
     }
+    throwIfNoEyeDetectedPayload(data);
     if (data.ok === false || !data.analysis) {
       lastError = new Error(data.error ?? 'Iris analysis failed.');
       continue;

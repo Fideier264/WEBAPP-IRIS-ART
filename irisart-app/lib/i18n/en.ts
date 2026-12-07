@@ -205,6 +205,8 @@ const en: Record<TranslationKey, string> = {
   'iris.retake': 'Retake Photo',
   'iris.missingPhoto': 'Missing photo.',
   'iris.enhanceFailed': 'Failed to enhance iris.',
+  'iris.noEyeDetected':
+    'No eye detected. Please take a clear close-up of your eye (iris visible) and try again.',
   'iris.configKeyError':
     'Invalid app configuration. Set EXPO_PUBLIC_SUPABASE_ANON_KEY to the legacy anon JWT (starts with eyJ…) in EAS, then rebuild and upload to TestFlight.',
 
