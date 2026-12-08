@@ -248,11 +248,11 @@ export default function CaptureScreen() {
         </View>
 
         <View style={styles.toolRow}>
-          {!isPreview ? (
+          {!isPreview && canUseCamera ? (
             <>
               <Pressable
                 accessibilityRole="button"
-                onPress={pickFromGallery}
+                onPress={() => void pickFromGallery()}
                 disabled={isPicking}
                 style={({ pressed }) => [
                   styles.chip,
@@ -303,7 +303,12 @@ export default function CaptureScreen() {
         </View>
 
         <View style={styles.stage}>
-          {!canUseCamera ? (
+          {state.kind === 'preview' ? (
+            <View style={[styles.previewWrap, { width: stageSize, height: stageSize }]}>
+              <Image source={{ uri: state.uri }} style={styles.preview} resizeMode="cover" />
+              <View {...rectResponder.panHandlers} style={[styles.cropRect, previewRectStyle]} />
+            </View>
+          ) : !canUseCamera ? (
             <View style={[styles.permissionCard, { backgroundColor: c.surface, borderColor: c.border }]}>
               <Text style={[styles.permissionTitle, { color: c.text }]}>{t('capture.permissionTitle')}</Text>
               <Text
@@ -326,7 +331,7 @@ export default function CaptureScreen() {
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                onPress={pickFromGallery}
+                onPress={() => void pickFromGallery()}
                 disabled={isPicking}
                 style={({ pressed }) => [
                   styles.permissionButton,
@@ -336,11 +341,6 @@ export default function CaptureScreen() {
                   {isPicking ? t('capture.uploading') : t('capture.uploadInstead')}
                 </Text>
               </Pressable>
-            </View>
-          ) : state.kind === 'preview' ? (
-            <View style={[styles.previewWrap, { width: stageSize, height: stageSize }]}>
-              <Image source={{ uri: state.uri }} style={styles.preview} resizeMode="cover" />
-              <View {...rectResponder.panHandlers} style={[styles.cropRect, previewRectStyle]} />
             </View>
           ) : (
             <View style={[styles.cameraWrap, { width: stageSize, height: stageSize }]}>
@@ -364,7 +364,7 @@ export default function CaptureScreen() {
           )}
         </View>
 
-        {state.kind === 'camera' ? (
+        {state.kind === 'camera' && canUseCamera ? (
           <View style={styles.zoomRow}>
             <Text style={[styles.zoomLabel, { color: c.pageMuted }]}>
               {t('capture.zoom')} {(1 + zoom * 3).toFixed(1)}×
@@ -467,12 +467,12 @@ export default function CaptureScreen() {
                 </Pressable>
               </View>
             </>
-          ) : (
+          ) : canUseCamera ? (
             <View style={styles.shutterRow}>
               <Pressable
                 accessibilityRole="button"
                 onPress={onTakePicture}
-                disabled={!canUseCamera || isCapturing}
+                disabled={isCapturing}
                 style={({ pressed }) => [
                   styles.shutter,
                   { borderColor: 'rgba(255,255,255,0.28)' },
@@ -481,7 +481,7 @@ export default function CaptureScreen() {
                 <View style={[styles.shutterInner, { backgroundColor: c.tint }]} />
               </Pressable>
             </View>
-          )}
+          ) : null}
         </View>
         </View>
         <AppBottomBar active="scan" />
