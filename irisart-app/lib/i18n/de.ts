@@ -311,6 +311,7 @@ const de = {
     'Classic-Motive: digitales Bild ist gratis. Alle anderen Designs: digitales Bild kommt mit dem Leinwand-Kauf.',
   'shop.largeCanvasHint':
     'Empfehlung: Bei 3 oder mehr Augen die 40 × 40 cm Leinwand wählen — so bleibt jede Iris gut lesbar.',
+  'shop.expandDuo': 'Duo · 2 Augen',
   'shop.expandTrio': 'Trio · 3 Augen',
   'shop.expandQuattro': 'Quattro · 4 Augen',
   'shop.expandFive': 'Fünf · 5 Augen',

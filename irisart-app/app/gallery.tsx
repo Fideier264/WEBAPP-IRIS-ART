@@ -50,10 +50,10 @@ import {
 } from '@/lib/shopTextures';
 import { hasEnoughTextures, packTextureUris, textureUrisAsRouteParams, unpackTextureUris } from '@/lib/textureUris';
 
-const COLLAPSIBLE_EYE_COUNTS = [3, 4, 5] as const;
+const COLLAPSIBLE_EYE_COUNTS = [2, 3, 4, 5] as const;
 
 function isCollapsibleClassic(template: ArtTemplate): boolean {
-  return template.id.startsWith('classic.') && getTemplateEyeCount(template) >= 3;
+  return template.id.startsWith('classic.') && getTemplateEyeCount(template) >= 2;
 }
 
 export default function ArtGalleryScreen() {
@@ -232,6 +232,7 @@ export default function ArtGalleryScreen() {
   };
 
   const groupLabel = (eyes: number) => {
+    if (eyes === 2) return t('shop.expandDuo');
     if (eyes === 3) return t('shop.expandTrio');
     if (eyes === 4) return t('shop.expandQuattro');
     return t('shop.expandFive');

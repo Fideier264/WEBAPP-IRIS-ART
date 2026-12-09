@@ -8,6 +8,8 @@ import { Platform, type ImageSourcePropType } from 'react-native';
 import * as FileSystem from '@/lib/platformFileSystem';
 
 import type { RgbaImage } from './artTintShared';
+import { textureIdentity } from './shopTextures';
+import { stringHash } from './stringHash';
 
 export type { RgbaImage };
 
@@ -64,7 +66,14 @@ async function ensureLocalUri(uri: string): Promise<string> {
   if (isDataUri(normalized)) return normalized;
   if (isRemoteUri(normalized)) {
     const ext = normalized.toLowerCase().includes('.png') ? 'png' : 'jpg';
-    const dest = `${FileSystem.cacheDirectory}irisart_dl_${Date.now()}.${ext}`;
+    // Cache by object identity (path without signed-query) — avoids re-downloading 5 irises every paint.
+    const dest = `${FileSystem.cacheDirectory}irisart_dl_${stringHash(textureIdentity(normalized))}.${ext}`;
+    try {
+      const info = await FileSystem.getInfoAsync(dest);
+      if (info.exists && (info.size ?? 0) > 0) return dest;
+    } catch {
+      /* download fresh */
+    }
     const dl = await FileSystem.downloadAsync(normalized, dest);
     return dl.uri;
   }
@@ -261,7 +270,8 @@ export function dataUriToBase64(dataUri: string): string {
 /** RN `<Image>` on iOS does not reliably render data-URI JPEGs — write to cache instead. */
 export async function persistJpegDataUri(dataUri: string, cacheKey: string): Promise<string> {
   const base64 = dataUriToBase64(dataUri);
-  const safeKey = cacheKey.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 80);
+  // Hash the FULL key — truncating to 80 chars made multi-iris previews overwrite each other on iOS.
+  const safeKey = stringHash(cacheKey);
   const fileUri = `${FileSystem.cacheDirectory}art_${safeKey}.jpg`;
   await FileSystem.writeAsStringAsync(fileUri, base64, { encoding: FileSystem.EncodingType.Base64 });
   return toImageDisplayUri(fileUri);

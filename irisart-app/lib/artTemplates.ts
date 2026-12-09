@@ -232,18 +232,18 @@ classicMultiBase(
   ]
 ),
 
-// —— Classic Five (corners + center, larger irises) ——
+// —— Classic Five (corners + center; less overlap so each iris stays distinct) ——
 classicMultiBase(
   'classic.five.black',
   'Classic Five Black',
   'Fünf Iris · Viereck + Mitte · schwarz · empfohlen: 40×40 cm',
   '#000000',
   [
-    classicHole(0.01, 0.01, 0.4),
-    classicHole(0.59, 0.01, 0.4),
-    classicHole(0.01, 0.59, 0.4),
-    classicHole(0.59, 0.59, 0.4),
-    classicHole(0.3, 0.3, 0.4),
+    classicHole(0.04, 0.04, 0.34),
+    classicHole(0.62, 0.04, 0.34),
+    classicHole(0.04, 0.62, 0.34),
+    classicHole(0.62, 0.62, 0.34),
+    classicHole(0.33, 0.33, 0.34),
   ]
 ),
 classicMultiBase(
@@ -252,11 +252,11 @@ classicMultiBase(
   'Fünf Iris · Viereck + Mitte · weiß · empfohlen: 40×40 cm',
   '#FFFFFF',
   [
-    classicHole(0.01, 0.01, 0.4),
-    classicHole(0.59, 0.01, 0.4),
-    classicHole(0.01, 0.59, 0.4),
-    classicHole(0.59, 0.59, 0.4),
-    classicHole(0.3, 0.3, 0.4),
+    classicHole(0.04, 0.04, 0.34),
+    classicHole(0.62, 0.04, 0.34),
+    classicHole(0.04, 0.62, 0.34),
+    classicHole(0.62, 0.62, 0.34),
+    classicHole(0.33, 0.33, 0.34),
   ]
 ),
 

@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, PixelRatio, StyleSheet, Text, View } from 'react-native';
 
 import type { ArtTemplate } from '@/lib/artTemplates';
-import { getTemplateCanvasBackground } from '@/lib/artTemplates';
+import { getArtTemplateHoles, getTemplateCanvasBackground } from '@/lib/artTemplates';
 import { paintArtComposite } from '@/lib/artCompositeTint.native';
 import { persistJpegDataUri, toImageDisplayUri } from '@/lib/artRgba.native';
 import { enqueuePaint } from '@/lib/paintQueue';
+import { textureIdentity } from '@/lib/shopTextures';
+import { stringHash } from '@/lib/stringHash';
 
 type Props = {
   textureUri: string;
@@ -24,45 +26,15 @@ type Props = {
 
 const memoryCache = new Map<string, string>();
 
+/** Stable per iris file — never use signed-URL token tails (they collide / ignore path). */
 function textureCacheKey(uri: string): string {
-  return uri.replace(/[^a-zA-Z0-9]/g, '').slice(-28);
+  const id = textureIdentity(uri);
+  return `${stringHash(id)}_${id.replace(/[^a-zA-Z0-9]/g, '').slice(-16)}`;
 }
 
-/** Prefer exact paint size; otherwise reuse a same-aspect preview already rendered for this motif. */
-function lookupCachedUri(
-  cachePrefix: string,
-  quality: 'thumb' | 'preview',
-  pw: number,
-  ph: number
-): string | null {
-  const exact = `${cachePrefix}_${pw}x${ph}_${quality}`;
-  const hit = memoryCache.get(exact);
-  if (hit) return hit;
-
-  // Soft reuse only for preview, and only when aspect matches — otherwise stretch makes irises oval.
-  if (quality !== 'preview' || pw < 1 || ph < 1) return null;
-
-  const targetAspect = pw / ph;
-  const prefix = `${cachePrefix}_`;
-  const suffix = `_${quality}`;
-  let bestUri: string | null = null;
-  let bestArea = 0;
-  for (const [key, uri] of memoryCache) {
-    if (!key.startsWith(prefix) || !key.endsWith(suffix)) continue;
-    const dims = key.slice(prefix.length, key.length - suffix.length);
-    const m = /^(\d+)x(\d+)$/.exec(dims);
-    if (!m) continue;
-    const cw = Number(m[1]);
-    const ch = Number(m[2]);
-    if (cw < 1 || ch < 1) continue;
-    if (Math.abs(cw / ch - targetAspect) > 0.02) continue;
-    const area = cw * ch;
-    if (area > bestArea) {
-      bestArea = area;
-      bestUri = uri;
-    }
-  }
-  return bestUri;
+/** Exact cache hit only — soft reuse mixed up multi-iris composites on iOS. */
+function lookupCachedUri(cachePrefix: string, quality: 'thumb' | 'preview', pw: number, ph: number): string | null {
+  return memoryCache.get(`${cachePrefix}_${pw}x${ph}_${quality}`) ?? null;
 }
 
 /**
@@ -105,8 +77,9 @@ export function ArtTemplateComposite({
     const scale = Math.min(dprCap, maxEdge / Math.max(1, layoutLong));
     const pw = Math.max(1, Math.round(width * scale));
     const ph = Math.max(1, Math.round(height * scale));
-    const hole = template.irisHole;
-    const fitKey = `s${template.irisScale ?? 1}_m${template.irisResizeMode ?? 'contain'}_h${hole?.w ?? 0}x${hole?.h ?? 0}`;
+    const holes = getArtTemplateHoles(template);
+    const holeSig = holes.map((h) => `${h.x},${h.y},${h.w},${h.h}`).join(';');
+    const fitKey = `s${template.irisScale ?? 1}_m${template.irisResizeMode ?? 'contain'}_H${stringHash(holeSig)}`;
     const cachePrefix = `${template.id}_${textureKey}_${secondaryColorTint ? '1' : '0'}_${fitKey}`;
     const cacheKey = `${cachePrefix}_${pw}x${ph}_${quality}`;
 

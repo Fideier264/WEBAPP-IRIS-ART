@@ -298,6 +298,7 @@ const en: Record<TranslationKey, string> = {
     'Classic motifs: digital image is free. All other designs: digital image comes with a canvas purchase.',
   'shop.largeCanvasHint':
     'Tip: for 3 or more eyes, choose the 40 × 40 cm canvas so each iris stays readable.',
+  'shop.expandDuo': 'Duo · 2 eyes',
   'shop.expandTrio': 'Trio · 3 eyes',
   'shop.expandQuattro': 'Quattro · 4 eyes',
   'shop.expandFive': 'Five · 5 eyes',
