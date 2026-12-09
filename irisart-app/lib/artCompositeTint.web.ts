@@ -1047,8 +1047,13 @@ export async function paintArtComposite(
     textureUris: textureUrisOpt,
   });
 
+  // One texture per hole — never repeat the last URI into empty slots.
   const irisImages = await Promise.all(
-    holes.map((_, i) => loadImage(textureUris[Math.min(i, textureUris.length - 1)] ?? textureUri))
+    holes.map(async (_, i) => {
+      const uri = textureUris[i];
+      if (!uri) return null;
+      return loadImage(uri);
+    })
   );
   const overlaySrc = template.overlayImage ? await resolveImageUrl(template.overlayImage) : null;
 
@@ -1062,8 +1067,10 @@ export async function paintArtComposite(
   }));
 
   for (let i = 0; i < holes.length; i++) {
-    const others = holeCenters.filter((_, j) => j !== i);
-    drawIrisInSlot(ctx, irisImages[i]!, holes[i]!, template, width, height, {
+    const iris = irisImages[i];
+    if (!iris) continue;
+    const others = holeCenters.filter((_, j) => j !== i && irisImages[j]);
+    drawIrisInSlot(ctx, iris, holes[i]!, template, width, height, {
       skipSlotFill: holes.length > 1,
       otherCenters: holes.length > 1 ? others : undefined,
     });
@@ -1072,16 +1079,19 @@ export async function paintArtComposite(
   if (overlaySrc) {
     const overlay = await loadImage(overlaySrc);
     if (template.tintWithIrisColor) {
-      const slots: DualTintSlot[] = holes.map((hole, i) => {
-        const iris = irisImages[i]!;
-        const key = textureUris[Math.min(i, textureUris.length - 1)] ?? textureUri;
-        return {
-          iris,
-          hole,
-          cacheKey: key,
-          color: extractAverageIrisColor(iris, key),
-        };
-      });
+      const slots: DualTintSlot[] = holes
+        .map((hole, i) => {
+          const iris = irisImages[i];
+          const key = textureUris[i];
+          if (!iris || !key) return null;
+          return {
+            iris,
+            hole,
+            cacheKey: key,
+            color: extractAverageIrisColor(iris, key),
+          };
+        })
+        .filter((s): s is DualTintSlot => s != null);
       const tinted = tintGrayscaleTemplateDual(
         overlay,
         slots,

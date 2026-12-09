@@ -11,7 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { useT } from '@/lib/i18n';
 import { getUserIrisLibrary, removeUserIris, type UserIrisItem } from '@/lib/userIrisLibrary';
 import { seedIrisAnalysisCache } from '@/lib/analyzeIris';
-import { setShopTextures } from '@/lib/shopTextures';
+import { setShopTextures, setShopTexturesAsync, textureIdentity } from '@/lib/shopTextures';
 import { textureUrisAsRouteParams, unpackTextureUris } from '@/lib/textureUris';
 
 function openAnalysis(item: UserIrisItem) {
@@ -114,30 +114,45 @@ export default function LibraryScreen() {
   };
 
   const continueMulti = () => {
-    if (shopPickMode && existingUris.length > 0) {
-      if (pickedIds.length < remainingToPick) return;
-      const extras = pickedIds
-        .map((id) => items.find((x) => x.id === id)?.uri)
-        .filter((u): u is string => Boolean(u));
-      const all = [...existingUris, ...extras].slice(0, 5);
-      if (all.length < neededTotal) return;
-      setShopTextures(all);
+    void (async () => {
+      const dedupeByIdentity = (uris: string[]) => {
+        const out: string[] = [];
+        const seen = new Set<string>();
+        for (const u of uris) {
+          const id = textureIdentity(u);
+          if (seen.has(id)) continue;
+          seen.add(id);
+          out.push(u);
+        }
+        return out;
+      };
+
+      if (shopPickMode && existingUris.length > 0) {
+        if (pickedIds.length < remainingToPick) return;
+        const extras = pickedIds
+          .map((id) => items.find((x) => x.id === id)?.uri)
+          .filter((u): u is string => Boolean(u));
+        const all = dedupeByIdentity([...existingUris, ...extras]).slice(0, 5);
+        if (all.length < neededTotal) return;
+        await setShopTexturesAsync(all);
+        router.push({
+          pathname: '/shop',
+          params: { textureUri: all[0]!, eyeCount: String(all.length) },
+        });
+        return;
+      }
+      if (pickedIds.length !== neededTotal) return;
+      const uris = dedupeByIdentity(
+        pickedIds.map((id) => items.find((x) => x.id === id)?.uri).filter((u): u is string => Boolean(u))
+      );
+      if (uris.length !== neededTotal) return;
+      await setShopTexturesAsync(uris);
       router.push({
         pathname: '/shop',
-        params: { ...textureUrisAsRouteParams(all), eyeCount: String(all.length) },
+        // Only pass count + first uri; full list lives in shopTextures store (avoids URL truncation).
+        params: { textureUri: uris[0]!, eyeCount: String(uris.length) },
       });
-      return;
-    }
-    if (pickedIds.length !== neededTotal) return;
-    const uris = pickedIds
-      .map((id) => items.find((x) => x.id === id)?.uri)
-      .filter((u): u is string => Boolean(u));
-    if (uris.length !== neededTotal) return;
-    setShopTextures(uris);
-    router.push({
-      pathname: '/shop',
-      params: { ...textureUrisAsRouteParams(uris), eyeCount: String(uris.length) },
-    });
+    })();
   };
 
   const canContinue =

@@ -316,6 +316,8 @@ const de = {
   'shop.expandFive': 'Fünf · 5 Augen',
   'shop.eyeOrderTitle': 'Iris-Reihenfolge',
   'shop.eyeOrderHint': 'Nummer = Platz im Motiv. Mit ← → tauschen.',
+  'shop.eyeOrderDupes':
+    'Hinweis: Mindestens zwei Slots nutzen dieselbe Iris. In der Galerie erneut 5 verschiedene wählen.',
   'shop.intro':
     'Templates mit transparentem Loch legen sich über deine Iris — Skalierung & Position aus den Metadaten.',
   'shop.filterMatch': 'Passend zur Farbe',

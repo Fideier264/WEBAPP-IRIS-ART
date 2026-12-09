@@ -46,6 +46,7 @@ import {
   mergeShopTextures,
   moveShopTexture,
   setShopTextures,
+  uniqueTextureCount,
 } from '@/lib/shopTextures';
 import { hasEnoughTextures, packTextureUris, textureUrisAsRouteParams, unpackTextureUris } from '@/lib/textureUris';
 
@@ -324,51 +325,6 @@ export default function ArtGalleryScreen() {
               <Text style={[styles.pricingBody, { color: c.pageText }]}>{t('shop.digitalRulesOther')}</Text>
             </View>
 
-            {effectiveUris.length >= 2 ? (
-              <View style={[styles.orderCard, { backgroundColor: c.surface, borderColor: c.border }]}>
-                <Text style={[styles.cardTitle, { color: c.text }]}>{t('shop.eyeOrderTitle')}</Text>
-                <Text style={[styles.cardBody, { color: c.muted }]}>{t('shop.eyeOrderHint')}</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.orderRow}>
-                  {effectiveUris.map((uri, index) => (
-                    <View
-                      key={`eye-order:${index}:${uri.slice(-24)}`}
-                      style={[styles.orderItem, { borderColor: c.border, backgroundColor: c.surfaceAlt }]}>
-                      <Image source={{ uri }} style={styles.orderThumb} resizeMode="cover" />
-                      <Text style={[styles.orderIndex, { color: c.text }]}>{index + 1}</Text>
-                      <View style={styles.orderBtns}>
-                        <Pressable
-                          accessibilityRole="button"
-                          disabled={index === 0}
-                          onPress={() => onReorderEye(index, -1)}
-                          style={({ pressed }) => [
-                            styles.orderBtn,
-                            {
-                              borderColor: c.border,
-                              opacity: index === 0 ? 0.35 : pressed ? 0.85 : 1,
-                            },
-                          ]}>
-                          <Text style={[styles.orderBtnTxt, { color: c.text }]}>←</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          disabled={index >= effectiveUris.length - 1}
-                          onPress={() => onReorderEye(index, 1)}
-                          style={({ pressed }) => [
-                            styles.orderBtn,
-                            {
-                              borderColor: c.border,
-                              opacity: index >= effectiveUris.length - 1 ? 0.35 : pressed ? 0.85 : 1,
-                            },
-                          ]}>
-                          <Text style={[styles.orderBtnTxt, { color: c.text }]}>→</Text>
-                        </Pressable>
-                      </View>
-                    </View>
-                  ))}
-                </ScrollView>
-              </View>
-            ) : null}
-
             <Text style={[styles.sectionLabel, { color: c.pageText }]}>{t('shop.templates')}</Text>
             <View style={[styles.grid, { justifyContent: 'flex-start', gap: gridGap }]}>
               {mainTemplates.map((tmpl) => renderThumb(tmpl))}
@@ -449,6 +405,58 @@ export default function ArtGalleryScreen() {
                     </View>
                   </View>
                 ) : null}
+
+                {effectiveUris.length >= 2 ? (
+                  <View style={styles.orderInline}>
+                    <Text style={[styles.orderInlineTitle, { color: c.text }]}>{t('shop.eyeOrderTitle')}</Text>
+                    <Text style={[styles.cardBody, { color: c.muted }]}>{t('shop.eyeOrderHint')}</Text>
+                    {uniqueTextureCount(effectiveUris) < effectiveUris.length ? (
+                      <Text style={[styles.cardBody, { color: '#b45309' }]}>{t('shop.eyeOrderDupes')}</Text>
+                    ) : null}
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.orderRow}>
+                      {effectiveUris.map((uri, index) => (
+                        <View
+                          key={`eye-order:${index}:${uri.slice(-32)}`}
+                          style={[styles.orderItem, { borderColor: c.border, backgroundColor: c.surfaceAlt }]}>
+                          <Image source={{ uri }} style={styles.orderThumb} resizeMode="cover" />
+                          <Text style={[styles.orderIndex, { color: c.text }]}>{index + 1}</Text>
+                          <View style={styles.orderBtns}>
+                            <Pressable
+                              accessibilityRole="button"
+                              disabled={index === 0}
+                              onPress={() => onReorderEye(index, -1)}
+                              style={({ pressed }) => [
+                                styles.orderBtn,
+                                {
+                                  borderColor: c.border,
+                                  opacity: index === 0 ? 0.35 : pressed ? 0.85 : 1,
+                                },
+                              ]}>
+                              <Text style={[styles.orderBtnTxt, { color: c.text }]}>←</Text>
+                            </Pressable>
+                            <Pressable
+                              accessibilityRole="button"
+                              disabled={index >= effectiveUris.length - 1}
+                              onPress={() => onReorderEye(index, 1)}
+                              style={({ pressed }) => [
+                                styles.orderBtn,
+                                {
+                                  borderColor: c.border,
+                                  opacity: index >= effectiveUris.length - 1 ? 0.35 : pressed ? 0.85 : 1,
+                                },
+                              ]}>
+                              <Text style={[styles.orderBtnTxt, { color: c.text }]}>→</Text>
+                            </Pressable>
+                          </View>
+                        </View>
+                      ))}
+                    </ScrollView>
+                  </View>
+                ) : null}
+
                 <View style={{ alignItems: 'center', marginTop: 8 }}>
                   <ArtTemplateComposite
                     key={`preview:${selected.id}:${effectiveUris.join('|')}:${secondaryColorTint ? '1' : '0'}`}
@@ -644,12 +652,8 @@ const styles = StyleSheet.create({
   },
   pricingTitle: { fontSize: 17, fontWeight: '850' },
   pricingBody: { fontSize: 15.5, lineHeight: 22, fontWeight: '600' },
-  orderCard: {
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 14,
-    gap: 8,
-  },
+  orderInline: { gap: 8, marginTop: 4 },
+  orderInlineTitle: { fontSize: 14, fontWeight: '850' },
   orderRow: { gap: 10, paddingVertical: 4 },
   orderItem: {
     width: 86,

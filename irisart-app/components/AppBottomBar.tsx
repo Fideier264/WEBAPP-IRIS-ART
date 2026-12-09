@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppColors } from '@/lib/appTheme';
 import { useT } from '@/lib/i18n';
 import { getShopTextures, setShopTextures } from '@/lib/shopTextures';
-import { textureUrisAsRouteParams } from '@/lib/textureUris';
 
 export function AppBottomBar({
   active,
@@ -34,8 +33,9 @@ export function AppBottomBar({
     const uris = fromProp.length ? setShopTextures(fromProp) : getShopTextures();
     router.replace({
       pathname: '/shop',
+      // Avoid stuffing all file URIs into the route (iOS truncates) — store holds the full list.
       params: {
-        ...(uris.length ? textureUrisAsRouteParams(uris) : {}),
+        ...(uris[0] ? { textureUri: uris[0] } : {}),
         ...(uris.length ? { eyeCount: String(uris.length) } : {}),
         ...(shopIrisFingerprint ? { irisFingerprint: shopIrisFingerprint } : {}),
       },

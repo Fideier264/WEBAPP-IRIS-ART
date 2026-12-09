@@ -303,6 +303,8 @@ const en: Record<TranslationKey, string> = {
   'shop.expandFive': 'Five · 5 eyes',
   'shop.eyeOrderTitle': 'Iris order',
   'shop.eyeOrderHint': 'Number = slot in the motif. Use ← → to swap.',
+  'shop.eyeOrderDupes':
+    'Note: at least two slots use the same iris. Pick 5 different ones again in the gallery.',
   'shop.intro':
     'Templates with a transparent hole overlay your iris — scale & position from metadata.',
   'shop.filterMatch': 'Match my color',

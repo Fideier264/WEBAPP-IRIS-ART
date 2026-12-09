@@ -65,9 +65,11 @@ export async function paintArtComposite(opts: {
   // Decode iris large enough to cover the slot without upscaling blur; keep aspect ratio.
   const irisEdge = Math.max(256, Math.min(1280, Math.ceil(Math.max(width, height) * 1.25)));
 
+  // One texture per hole — do NOT repeat the last URI (that caused duplicate irises in Classic multi).
   const irisImages = await Promise.all(
     holes.map((_, i) => {
-      const uri = textureUris[Math.min(i, textureUris.length - 1)] ?? textureUri;
+      const uri = textureUris[i];
+      if (!uri) return Promise.resolve(null);
       return loadRgba(uri, irisEdge);
     })
   );
@@ -82,8 +84,10 @@ export async function paintArtComposite(opts: {
   }));
 
   for (let i = 0; i < holes.length; i++) {
-    const others = holeCenters.filter((_, j) => j !== i);
-    drawIrisInSlot(canvas, irisImages[i]!, holes[i]!, template, width, height, {
+    const iris = irisImages[i];
+    if (!iris) continue;
+    const others = holeCenters.filter((_, j) => j !== i && irisImages[j]);
+    drawIrisInSlot(canvas, iris, holes[i]!, template, width, height, {
       skipSlotFill: holes.length > 1,
       otherCenters: holes.length > 1 ? others : undefined,
     });
@@ -98,15 +102,19 @@ export async function paintArtComposite(opts: {
 
     if (template.tintWithIrisColor) {
       await yieldToUi(24);
-      const slots = holes.map((hole, i) => {
-        const key = textureUris[Math.min(i, textureUris.length - 1)] ?? textureUri;
-        return {
-          iris: irisImages[i]!,
-          hole,
-          cacheKey: key,
-          color: extractAverageIrisColor(irisImages[i]!, key),
-        };
-      });
+      const slots = holes
+        .map((hole, i) => {
+          const iris = irisImages[i];
+          const key = textureUris[i];
+          if (!iris || !key) return null;
+          return {
+            iris,
+            hole,
+            cacheKey: key,
+            color: extractAverageIrisColor(iris, key),
+          };
+        })
+        .filter((s): s is NonNullable<typeof s> => s != null);
       const tinted =
         width * height > 480 * 480
           ? await tintGrayscaleTemplateDualAsync(

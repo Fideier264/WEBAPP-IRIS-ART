@@ -9,6 +9,8 @@ const STORAGE_KEY = 'irisart_shop_textures_v1';
 
 let mem: string[] = [];
 let hydrated = false;
+/** Bumps on every set — hydrate must not clobber a newer in-memory selection. */
+let memGeneration = 0;
 
 function clean(uris: Array<string | null | undefined> | null | undefined): string[] {
   if (!Array.isArray(uris)) return [];
@@ -21,14 +23,31 @@ export function getShopTextures(): string[] {
 
 export function setShopTextures(uris: Array<string | null | undefined>): string[] {
   mem = clean(uris);
+  memGeneration += 1;
+  hydrated = true; // memory is authoritative until next cold start
   void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(mem)).catch(() => {
     /* ignore */
   });
   return mem.slice();
 }
 
+/** Await disk write before navigating (avoids race with hydrate on next screen). */
+export async function setShopTexturesAsync(
+  uris: Array<string | null | undefined>
+): Promise<string[]> {
+  const list = setShopTextures(uris);
+  try {
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    /* ignore */
+  }
+  return list;
+}
+
 export function clearShopTextures() {
   mem = [];
+  memGeneration += 1;
+  hydrated = true;
   void AsyncStorage.removeItem(STORAGE_KEY).catch(() => {
     /* ignore */
   });
@@ -59,15 +78,26 @@ export function mergeShopTextures(routeUris: string[], expectedCount?: number): 
 
 export async function hydrateShopTextures(): Promise<string[]> {
   if (hydrated) return mem.slice();
-  hydrated = true;
+  const genBefore = memGeneration;
+  const memBefore = mem.slice();
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    // Another setShopTextures won while we awaited — keep memory.
+    if (memGeneration !== genBefore) return mem.slice();
     if (raw) {
       const parsed = JSON.parse(raw) as unknown;
-      if (Array.isArray(parsed)) mem = clean(parsed);
+      if (Array.isArray(parsed)) {
+        const fromDisk = clean(parsed);
+        // Never shrink / replace a fresher in-memory multi selection.
+        if (fromDisk.length >= memBefore.length) {
+          mem = fromDisk;
+        }
+      }
     }
   } catch {
     /* ignore */
+  } finally {
+    hydrated = true;
   }
   return mem.slice();
 }
@@ -84,4 +114,24 @@ export function moveShopTexture(
   next[index] = next[to]!;
   next[to] = tmp;
   return setShopTextures(next);
+}
+
+/** Stable identity for comparing “same iris” across signed URL query changes. */
+export function textureIdentity(uri: string): string {
+  try {
+    const noQuery = uri.split('?')[0] ?? uri;
+    // Prefer storage object path segment when present.
+    const marker = '/user-irises/';
+    const idx = noQuery.indexOf(marker);
+    if (idx >= 0) return noQuery.slice(idx + marker.length);
+    const parts = noQuery.split('/');
+    return parts[parts.length - 1] || noQuery;
+  } catch {
+    return uri;
+  }
+}
+
+export function uniqueTextureCount(uris: string[]): number {
+  const seen = new Set(uris.map(textureIdentity));
+  return seen.size;
 }
