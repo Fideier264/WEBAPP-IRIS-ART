@@ -20,6 +20,7 @@ import {
 } from '@/lib/analyzeIris';
 import { useLocale, useT } from '@/lib/i18n';
 import { isNoEyeDetectedError } from '@/lib/noEyeDetected';
+import { setShopTextures } from '@/lib/shopTextures';
 import { useAiDataConsent } from '@/lib/useAiDataConsent';
 import { getUserIrisAnalysis, saveUserIrisAnalysis } from '@/lib/userIrisLibrary';
 
@@ -295,11 +296,13 @@ export default function ResultsScreen() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
+                  if (uri) setShopTextures([uri]);
                   router.push({
                     pathname: '/shop',
                     params: {
                       textureUri: uri,
                       sourceUri: analysisUri,
+                      eyeCount: '1',
                       ...(irisFingerprint ? { irisFingerprint } : {}),
                     },
                   });

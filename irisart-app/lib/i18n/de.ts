@@ -314,6 +314,8 @@ const de = {
   'shop.expandTrio': 'Trio · 3 Augen',
   'shop.expandQuattro': 'Quattro · 4 Augen',
   'shop.expandFive': 'Fünf · 5 Augen',
+  'shop.eyeOrderTitle': 'Iris-Reihenfolge',
+  'shop.eyeOrderHint': 'Nummer = Platz im Motiv. Mit ← → tauschen.',
   'shop.intro':
     'Templates mit transparentem Loch legen sich über deine Iris — Skalierung & Position aus den Metadaten.',
   'shop.filterMatch': 'Passend zur Farbe',

@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { useT } from '@/lib/i18n';
 import { getUserIrisLibrary, removeUserIris, type UserIrisItem } from '@/lib/userIrisLibrary';
 import { seedIrisAnalysisCache } from '@/lib/analyzeIris';
+import { setShopTextures } from '@/lib/shopTextures';
 import { textureUrisAsRouteParams, unpackTextureUris } from '@/lib/textureUris';
 
 function openAnalysis(item: UserIrisItem) {
@@ -120,9 +121,10 @@ export default function LibraryScreen() {
         .filter((u): u is string => Boolean(u));
       const all = [...existingUris, ...extras].slice(0, 5);
       if (all.length < neededTotal) return;
+      setShopTextures(all);
       router.push({
         pathname: '/shop',
-        params: textureUrisAsRouteParams(all),
+        params: { ...textureUrisAsRouteParams(all), eyeCount: String(all.length) },
       });
       return;
     }
@@ -131,9 +133,10 @@ export default function LibraryScreen() {
       .map((id) => items.find((x) => x.id === id)?.uri)
       .filter((u): u is string => Boolean(u));
     if (uris.length !== neededTotal) return;
+    setShopTextures(uris);
     router.push({
       pathname: '/shop',
-      params: textureUrisAsRouteParams(uris),
+      params: { ...textureUrisAsRouteParams(uris), eyeCount: String(uris.length) },
     });
   };
 
@@ -312,7 +315,10 @@ export default function LibraryScreen() {
                       </Pressable>
                       <Pressable
                         accessibilityRole="button"
-                        onPress={() => router.push({ pathname: '/shop', params: { textureUri: x.uri } })}
+                        onPress={() => {
+                          setShopTextures([x.uri]);
+                          router.push({ pathname: '/shop', params: { textureUri: x.uri, eyeCount: '1' } });
+                        }}
                         style={({ pressed }) => [
                           styles.smallBtn,
                           { borderColor: c.border, backgroundColor: c.surfaceAlt, opacity: pressed ? 0.9 : 1 },

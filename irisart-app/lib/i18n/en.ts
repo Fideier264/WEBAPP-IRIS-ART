@@ -301,6 +301,8 @@ const en: Record<TranslationKey, string> = {
   'shop.expandTrio': 'Trio · 3 eyes',
   'shop.expandQuattro': 'Quattro · 4 eyes',
   'shop.expandFive': 'Five · 5 eyes',
+  'shop.eyeOrderTitle': 'Iris order',
+  'shop.eyeOrderHint': 'Number = slot in the motif. Use ← → to swap.',
   'shop.intro':
     'Templates with a transparent hole overlay your iris — scale & position from metadata.',
   'shop.filterMatch': 'Match my color',

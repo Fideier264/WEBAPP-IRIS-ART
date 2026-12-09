@@ -5,19 +5,42 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppColors } from '@/lib/appTheme';
 import { useT } from '@/lib/i18n';
+import { getShopTextures, setShopTextures } from '@/lib/shopTextures';
+import { textureUrisAsRouteParams } from '@/lib/textureUris';
 
 export function AppBottomBar({
   active,
   shopTextureUri,
+  shopTextureUris,
   shopIrisFingerprint,
 }: {
   active: 'library' | 'scan' | 'shop';
   shopTextureUri?: string;
+  /** All selected irises — preferred over shopTextureUri alone. */
+  shopTextureUris?: string[];
   shopIrisFingerprint?: string;
 }) {
   const c = useAppColors();
   const insets = useSafeAreaInsets();
   const t = useT();
+
+  const goShop = () => {
+    const fromProp =
+      shopTextureUris && shopTextureUris.length
+        ? shopTextureUris
+        : shopTextureUri
+          ? [shopTextureUri]
+          : [];
+    const uris = fromProp.length ? setShopTextures(fromProp) : getShopTextures();
+    router.replace({
+      pathname: '/shop',
+      params: {
+        ...(uris.length ? textureUrisAsRouteParams(uris) : {}),
+        ...(uris.length ? { eyeCount: String(uris.length) } : {}),
+        ...(shopIrisFingerprint ? { irisFingerprint: shopIrisFingerprint } : {}),
+      },
+    });
+  };
 
   return (
     <View
@@ -41,15 +64,7 @@ export function AppBottomBar({
       <BarBtn
         label={t('nav.shop')}
         active={active === 'shop'}
-        onPress={() =>
-          router.replace({
-            pathname: '/shop',
-            params: {
-              ...(shopTextureUri ? { textureUri: shopTextureUri } : {}),
-              ...(shopIrisFingerprint ? { irisFingerprint: shopIrisFingerprint } : {}),
-            },
-          })
-        }
+        onPress={goShop}
         tint={c.tint}
         text={c.text}
       />

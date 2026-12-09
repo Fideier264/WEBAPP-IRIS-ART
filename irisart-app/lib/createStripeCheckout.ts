@@ -5,6 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { configFromBuildExtra } from './appConfigCore';
 import { extractStatus, invokeEdgeFunction } from './invokeEdgeFunction';
 import type { OrderShippingInput } from './createMerchOneOrder';
+import { getShopTextures, setShopTextures } from './shopTextures';
 
 export type CreateCheckoutSessionInput = {
   /** Ready print URL; omit when pendingPrint is true. */
@@ -263,8 +264,9 @@ export function restoreCheckoutTexture2(): string | undefined {
   return undefined;
 }
 
-/** Persist all iris URIs for multi-eye checkout (web sessionStorage). */
+/** Persist all iris URIs for multi-eye shop/checkout (memory + AsyncStorage; web also sessionStorage). */
 export function rememberCheckoutTextures(uris: string[]) {
+  setShopTextures(uris);
   try {
     if (Platform.OS === 'web' && typeof sessionStorage !== 'undefined') {
       const list = uris.filter((u) => typeof u === 'string' && u.length > 0).slice(0, 5);
@@ -283,6 +285,8 @@ export function rememberCheckoutTextures(uris: string[]) {
 }
 
 export function restoreCheckoutTextures(): string[] {
+  const fromStore = getShopTextures();
+  if (fromStore.length) return fromStore;
   try {
     if (Platform.OS === 'web' && typeof sessionStorage !== 'undefined') {
       const raw = sessionStorage.getItem(TEXTURES_STORAGE_KEY);

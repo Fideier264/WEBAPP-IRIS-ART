@@ -3,6 +3,7 @@ import { Alert, Platform, Share } from 'react-native';
 import type { ArtTemplate } from '@/lib/artTemplates';
 import * as FileSystem from '@/lib/platformFileSystem';
 import { renderArtCompositeToLocalUri } from '@/lib/renderArtComposite';
+import { yieldToUi } from '@/lib/paintQueue';
 
 type ShareArtworkInput = {
   textureUri: string;
@@ -17,6 +18,10 @@ type ShareArtworkInput = {
   title?: string;
 };
 
+/** Free digital download — keep lighter than print so TestFlight doesn't hang. */
+const FREE_DOWNLOAD_EDGE = 1024;
+const DOWNLOAD_TIMEOUT_MS = 55_000;
+
 function base64ToBlob(base64: string, mime: string): Blob {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
@@ -24,10 +29,30 @@ function base64ToBlob(base64: string, mime: string): Blob {
   return new Blob([bytes], { type: mime });
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(label)), ms);
+    promise.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      }
+    );
+  });
+}
+
+function toShareableUri(uri: string): string {
+  if (uri.startsWith('file://') || uri.startsWith('content://') || uri.startsWith('http')) return uri;
+  return `file://${uri}`;
+}
+
 async function downloadOnWeb(localUri: string, filename: string): Promise<void> {
   let blob: Blob | null = null;
 
-  // Prefer reading our own cache file as base64 (fetch(file://) is unreliable on web).
   try {
     const base64 = await FileSystem.readAsStringAsync(localUri, {
       encoding: FileSystem.EncodingType.Base64,
@@ -52,7 +77,6 @@ async function downloadOnWeb(localUri: string, filename: string): Promise<void> 
     a.click();
     a.remove();
   } finally {
-    // Keep object URL briefly so the download can start.
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 }
@@ -62,19 +86,26 @@ async function downloadOnWeb(localUri: string, filename: string): Promise<void> 
  * On web, triggers a JPEG download.
  */
 export async function shareArtwork(input: ShareArtworkInput): Promise<void> {
-  const uri = await renderArtCompositeToLocalUri({
-    textureUri: input.textureUri,
-    textureUri2: input.textureUri2,
-    textureUri3: input.textureUri3,
-    textureUri4: input.textureUri4,
-    textureUri5: input.textureUri5,
-    textureUris: input.textureUris,
-    template: input.template,
-    secondaryColorTint: input.secondaryColorTint,
-    outputWidth: 1536,
-  });
+  await yieldToUi(64);
+
+  const uri = await withTimeout(
+    renderArtCompositeToLocalUri({
+      textureUri: input.textureUri,
+      textureUri2: input.textureUri2,
+      textureUri3: input.textureUri3,
+      textureUri4: input.textureUri4,
+      textureUri5: input.textureUri5,
+      textureUris: input.textureUris,
+      template: input.template,
+      secondaryColorTint: input.secondaryColorTint,
+      outputWidth: FREE_DOWNLOAD_EDGE,
+    }),
+    DOWNLOAD_TIMEOUT_MS,
+    'Download took too long. Try again or order canvas for high-res print.'
+  );
 
   const filename = `irisart-${input.template.id}.jpg`;
+  const shareUri = toShareableUri(uri);
 
   if (Platform.OS === 'web') {
     try {
@@ -89,7 +120,7 @@ export async function shareArtwork(input: ShareArtworkInput): Promise<void> {
   try {
     const Sharing = await import('expo-sharing');
     if (await Sharing.isAvailableAsync()) {
-      await Sharing.shareAsync(uri, {
+      await Sharing.shareAsync(shareUri, {
         mimeType: 'image/jpeg',
         dialogTitle: input.title ?? 'IrisArt',
         UTI: 'public.jpeg',
@@ -101,8 +132,8 @@ export async function shareArtwork(input: ShareArtworkInput): Promise<void> {
   }
 
   await Share.share({
-    url: uri,
+    url: shareUri,
     title: input.title ?? 'IrisArt',
-    message: Platform.OS === 'android' ? uri : undefined,
+    message: Platform.OS === 'android' ? shareUri : undefined,
   });
 }

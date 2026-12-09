@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
+  Image,
   InteractionManager,
   Pressable,
   ScrollView,
@@ -40,6 +41,12 @@ import {
   rememberCheckoutTextures,
 } from '@/lib/createStripeCheckout';
 import { shareArtwork } from '@/lib/shareArtwork';
+import {
+  hydrateShopTextures,
+  mergeShopTextures,
+  moveShopTexture,
+  setShopTextures,
+} from '@/lib/shopTextures';
 import { hasEnoughTextures, packTextureUris, textureUrisAsRouteParams, unpackTextureUris } from '@/lib/textureUris';
 
 const COLLAPSIBLE_EYE_COUNTS = [3, 4, 5] as const;
@@ -57,6 +64,7 @@ export default function ArtGalleryScreen() {
     textureUri3?: string;
     textureUri4?: string;
     textureUri5?: string;
+    eyeCount?: string;
     sourceUri?: string;
     irisFingerprint?: string;
   }>();
@@ -73,8 +81,13 @@ export default function ArtGalleryScreen() {
   );
   const sourceUri = typeof params.sourceUri === 'string' ? params.sourceUri : undefined;
   const irisFingerprint = typeof params.irisFingerprint === 'string' ? params.irisFingerprint : undefined;
-  const [resolvedUris, setResolvedUris] = useState<string[]>(paramUris);
-  const effectiveUris = resolvedUris.length ? resolvedUris : paramUris;
+  const expectedEyeCount = useMemo(() => {
+    const n = Number.parseInt(typeof params.eyeCount === 'string' ? params.eyeCount : '', 10);
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  }, [params.eyeCount]);
+  const [baseUris, setBaseUris] = useState<string[]>(() => mergeShopTextures(paramUris, expectedEyeCount));
+  const [resolvedUris, setResolvedUris] = useState<string[]>(baseUris);
+  const effectiveUris = resolvedUris.length ? resolvedUris : baseUris;
   const effectiveTextureUri = effectiveUris[0];
   const packed = effectiveTextureUri ? packTextureUris(effectiveUris) : null;
   const analysisUri = sourceUri ?? effectiveTextureUri;
@@ -82,25 +95,33 @@ export default function ArtGalleryScreen() {
   useEffect(() => {
     let cancelled = false;
     const run = async () => {
-      if (!paramUris.length) {
-        if (!cancelled) setResolvedUris([]);
+      await hydrateShopTextures();
+      if (cancelled) return;
+      const merged = mergeShopTextures(paramUris, expectedEyeCount);
+      setBaseUris(merged);
+      if (!merged.length) {
+        setResolvedUris([]);
         return;
       }
       const next = await Promise.all(
-        paramUris.map((uri, i) =>
+        merged.map((uri, i) =>
           resolveEnhancedIrisUri({
             fingerprint: i === 0 ? irisFingerprint : undefined,
             fallbackUri: uri,
           })
         )
       );
-      if (!cancelled) setResolvedUris(next.filter((u): u is string => Boolean(u)));
+      if (!cancelled) {
+        const cleaned = next.filter((u): u is string => Boolean(u));
+        setResolvedUris(cleaned);
+        setShopTextures(cleaned.length ? cleaned : merged);
+      }
     };
     void run();
     return () => {
       cancelled = true;
     };
-  }, [paramUris, irisFingerprint]);
+  }, [paramUris, irisFingerprint, expectedEyeCount]);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [secondaryColorTint, setSecondaryColorTint] = useState(true);
@@ -163,6 +184,14 @@ export default function ArtGalleryScreen() {
       setDownloadBusy(false);
     }
   };
+
+  const onReorderEye = (index: number, direction: -1 | 1) => {
+    const next = moveShopTexture(index, direction, effectiveUris);
+    if (!next.length) return;
+    setBaseUris(next);
+    setResolvedUris(next);
+  };
+
   const showSecondaryToggle = Boolean(selected?.multiColorTint);
 
   useEffect(() => {
@@ -294,6 +323,51 @@ export default function ArtGalleryScreen() {
               <Text style={[styles.pricingBody, { color: c.pageText }]}>{t('shop.digitalRulesClassic')}</Text>
               <Text style={[styles.pricingBody, { color: c.pageText }]}>{t('shop.digitalRulesOther')}</Text>
             </View>
+
+            {effectiveUris.length >= 2 ? (
+              <View style={[styles.orderCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+                <Text style={[styles.cardTitle, { color: c.text }]}>{t('shop.eyeOrderTitle')}</Text>
+                <Text style={[styles.cardBody, { color: c.muted }]}>{t('shop.eyeOrderHint')}</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.orderRow}>
+                  {effectiveUris.map((uri, index) => (
+                    <View
+                      key={`eye-order:${index}:${uri.slice(-24)}`}
+                      style={[styles.orderItem, { borderColor: c.border, backgroundColor: c.surfaceAlt }]}>
+                      <Image source={{ uri }} style={styles.orderThumb} resizeMode="cover" />
+                      <Text style={[styles.orderIndex, { color: c.text }]}>{index + 1}</Text>
+                      <View style={styles.orderBtns}>
+                        <Pressable
+                          accessibilityRole="button"
+                          disabled={index === 0}
+                          onPress={() => onReorderEye(index, -1)}
+                          style={({ pressed }) => [
+                            styles.orderBtn,
+                            {
+                              borderColor: c.border,
+                              opacity: index === 0 ? 0.35 : pressed ? 0.85 : 1,
+                            },
+                          ]}>
+                          <Text style={[styles.orderBtnTxt, { color: c.text }]}>←</Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          disabled={index >= effectiveUris.length - 1}
+                          onPress={() => onReorderEye(index, 1)}
+                          style={({ pressed }) => [
+                            styles.orderBtn,
+                            {
+                              borderColor: c.border,
+                              opacity: index >= effectiveUris.length - 1 ? 0.35 : pressed ? 0.85 : 1,
+                            },
+                          ]}>
+                          <Text style={[styles.orderBtnTxt, { color: c.text }]}>→</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
 
             <Text style={[styles.sectionLabel, { color: c.pageText }]}>{t('shop.templates')}</Text>
             <View style={[styles.grid, { justifyContent: 'flex-start', gap: gridGap }]}>
@@ -538,6 +612,7 @@ export default function ArtGalleryScreen() {
         <AppBottomBar
           active="shop"
           shopTextureUri={effectiveTextureUri}
+          shopTextureUris={effectiveUris}
           shopIrisFingerprint={irisFingerprint}
         />
       </SafeAreaView>
@@ -569,6 +644,31 @@ const styles = StyleSheet.create({
   },
   pricingTitle: { fontSize: 17, fontWeight: '850' },
   pricingBody: { fontSize: 15.5, lineHeight: 22, fontWeight: '600' },
+  orderCard: {
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    gap: 8,
+  },
+  orderRow: { gap: 10, paddingVertical: 4 },
+  orderItem: {
+    width: 86,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 6,
+    gap: 6,
+    alignItems: 'center',
+  },
+  orderThumb: { width: 72, height: 72, borderRadius: 12, backgroundColor: '#111' },
+  orderIndex: { fontSize: 13, fontWeight: '850' },
+  orderBtns: { flexDirection: 'row', gap: 4 },
+  orderBtn: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  orderBtnTxt: { fontSize: 13, fontWeight: '800' },
   primaryCta: {
     borderRadius: 18,
     paddingVertical: 16,

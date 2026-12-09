@@ -11,6 +11,7 @@ import { ACCOUNT_HEADER_CLEARANCE, BOTTOM_BAR_CLEARANCE, HEADER_BACK_CHIP_MIN_WI
 import { enhanceIrisTextureWithInpaint } from '@/lib/aiIrisInpaint';
 import { useT } from '@/lib/i18n';
 import { isNoEyeDetectedError } from '@/lib/noEyeDetected';
+import { setShopTextures } from '@/lib/shopTextures';
 import { useAiDataConsent } from '@/lib/useAiDataConsent';
 
 type Status =
@@ -166,16 +167,18 @@ export default function IrisPrepScreen() {
 
               <Pressable
                 accessibilityRole="button"
-                onPress={() =>
+                onPress={() => {
+                  setShopTextures([status.textureUrl]);
                   router.push({
                     pathname: '/shop',
                     params: {
                       textureUri: status.textureUrl,
                       sourceUri: uri,
                       irisFingerprint: status.fingerprint,
+                      eyeCount: '1',
                     },
-                  })
-                }
+                  });
+                }}
                 style={({ pressed }) => [
                   styles.primaryBtn,
                   { backgroundColor: c.tint, opacity: pressed ? 0.9 : 1 },
