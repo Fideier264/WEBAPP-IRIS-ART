@@ -214,8 +214,8 @@ function demoProducts(): CatalogProduct[] {
       title: '40 × 40 cm',
       category: 'canvas',
       categoryLabel: 'Leinwand',
-      priceEur: 69.9,
-      priceLabel: formatEur(69.9),
+      priceEur: 39.99,
+      priceLabel: formatEur(39.99),
       printAspectRatio: 1,
       description: 'Galerie-Leinwand (Demo — SKU fehlt)',
     },
@@ -225,8 +225,8 @@ function demoProducts(): CatalogProduct[] {
       title: '60 × 60 cm',
       category: 'canvas',
       categoryLabel: 'Leinwand',
-      priceEur: 89.9,
-      priceLabel: formatEur(89.9),
+      priceEur: 59.99,
+      priceLabel: formatEur(59.99),
       printAspectRatio: 1,
       description: 'Galerie-Leinwand (Demo — SKU fehlt)',
     },
@@ -234,35 +234,58 @@ function demoProducts(): CatalogProduct[] {
 }
 
 let cached: CatalogProduct[] | null = null;
-let catalogSource: 'env' | 'bundled' | 'legacy' | 'demo' = 'demo';
+let catalogSource: 'env' | 'bundled' | 'legacy' | 'merged' | 'demo' = 'demo';
 
 export function getCatalogSource(): typeof catalogSource {
   getCatalogProducts();
   return catalogSource;
 }
 
+/** Size key from title/id ("40 × 40 cm" / canvas_40) so env overlays don't drop other sizes. */
+function catalogSizeKey(p: CatalogProduct): string {
+  const fromTitle = p.title.match(/(\d+)\s*[×xX]\s*\d+/);
+  if (fromTitle) return fromTitle[1]!;
+  const fromId = p.id.match(/(\d+)/);
+  if (fromId) return fromId[1]!;
+  return p.sku || p.id;
+}
+
+/** Base first; overrides win on same size. Keeps 60 cm even if Hostinger env only lists 20+40. */
+function mergeCatalogBySize(base: CatalogProduct[], overrides: CatalogProduct[]): CatalogProduct[] {
+  const map = new Map<string, CatalogProduct>();
+  for (const p of base) map.set(catalogSizeKey(p), p);
+  for (const p of overrides) map.set(catalogSizeKey(p), p);
+  return [...map.values()].sort((a, b) => {
+    const na = Number(catalogSizeKey(a));
+    const nb = Number(catalogSizeKey(b));
+    if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+    return a.title.localeCompare(b.title, 'de');
+  });
+}
+
 export function getCatalogProducts(): CatalogProduct[] {
   if (cached) return cached;
 
-  const fromEnv = catalogFromEnvOrExtra();
-  if (fromEnv.length) {
-    catalogSource = 'env';
-    cached = fromEnv;
-    return cached;
-  }
-
   const bundled = bundledProducts().filter((p) => Boolean(p.sku));
-  if (bundled.length) {
-    catalogSource = 'bundled';
-    cached = bundled;
-    return cached;
-  }
+  const fromEnv = catalogFromEnvOrExtra().filter((p) => Boolean(p.sku));
+  const legacy = legacyProductsFromEnv().filter((p) => Boolean(p.sku));
 
-  const legacy = legacyProductsFromEnv();
-  if (legacy.length) {
-    catalogSource = 'legacy';
-    cached = legacy;
-    return cached;
+  if (bundled.length || fromEnv.length || legacy.length) {
+    let merged = bundled;
+    let source: typeof catalogSource = bundled.length ? 'bundled' : fromEnv.length ? 'env' : 'legacy';
+    if (fromEnv.length) {
+      merged = mergeCatalogBySize(merged, fromEnv);
+      source = bundled.length ? 'merged' : 'env';
+    }
+    if (legacy.length) {
+      merged = mergeCatalogBySize(merged, legacy);
+      source = bundled.length || fromEnv.length ? 'merged' : 'legacy';
+    }
+    if (merged.length) {
+      catalogSource = source;
+      cached = merged;
+      return cached;
+    }
   }
 
   catalogSource = 'demo';

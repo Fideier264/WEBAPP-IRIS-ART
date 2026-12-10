@@ -176,7 +176,7 @@ export default function LibraryScreen() {
 
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.headerRow}>
-          <View style={{ flex: 1, gap: 4, paddingRight: 8 }}>
+          <View style={{ flex: 1, gap: 4, paddingRight: ACCOUNT_HEADER_CLEARANCE }}>
             <Text style={[styles.hTitle, { color: c.pageText }]}>{t('library.title')}</Text>
             <Text style={[styles.sub, { color: c.pageMuted }]}>
               {multiMode
@@ -188,16 +188,6 @@ export default function LibraryScreen() {
                   : t('library.subSignedOut')}
             </Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/orders')}
-            style={({ pressed }) => [
-              styles.ordersChip,
-              { borderColor: c.border, backgroundColor: c.surface, opacity: pressed ? 0.85 : 1 },
-            ]}>
-            <Text style={[styles.ordersChipTxt, { color: c.text }]}>{t('orders.title')}</Text>
-          </Pressable>
-          <View style={{ width: ACCOUNT_HEADER_CLEARANCE }} />
         </View>
 
         {user && items.length >= 2 ? (
@@ -385,17 +375,9 @@ export default function LibraryScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   safe: { flex: 1, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 10, gap: 8 },
-  headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   hTitle: { fontSize: 22, fontWeight: '900' },
   sub: { fontSize: 13.5, lineHeight: 18.5, marginBottom: 6 },
-  ordersChip: {
-    marginTop: 2,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  ordersChipTxt: { fontSize: 13.5, fontWeight: '750' },
   dualBar: { flexDirection: 'row', gap: 8, marginBottom: 4 },
   dualBtn: { borderRadius: 12, paddingVertical: 11, paddingHorizontal: 14, alignItems: 'center' },
   dualBtnTxt: { color: '#fff', fontSize: 13.5, fontWeight: '850' },

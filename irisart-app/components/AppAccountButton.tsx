@@ -7,7 +7,7 @@ import { useAppColors } from '@/lib/appTheme';
 import { useAuth } from '@/lib/auth';
 import { useT } from '@/lib/i18n';
 
-/** Floating top-right Account / Login control on every screen. */
+/** Floating top-right Orders + Account / Login controls on every screen. */
 export function AppAccountButton() {
   const c = useAppColors();
   const insets = useSafeAreaInsets();
@@ -15,27 +15,43 @@ export function AppAccountButton() {
   const { user, loading } = useAuth();
   const t = useT();
 
-  // Already on the account screen — no need for a second entry.
-  if (pathname === '/account') return null;
+  const onAccount = pathname === '/account';
+  const onOrders = pathname === '/orders';
 
-  const label = loading ? t('common.loading') : user ? t('common.account') : t('common.login');
+  const accountLabel = loading ? t('common.loading') : user ? t('common.account') : t('common.login');
 
   return (
     <View
       pointerEvents="box-none"
       style={[styles.host, { top: Math.max(10, insets.top + 6), right: 18 }]}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        hitSlop={8}
-        onPress={() => router.push('/account')}
-        style={({ pressed }) => [
-          styles.chip,
-          { borderColor: c.border, backgroundColor: c.surface },
-          pressed && { opacity: 0.85 },
-        ]}>
-        <Text style={[styles.txt, { color: c.text }]}>{label}</Text>
-      </Pressable>
+      {!onOrders ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('orders.title')}
+          hitSlop={8}
+          onPress={() => router.push('/orders')}
+          style={({ pressed }) => [
+            styles.chip,
+            { borderColor: c.border, backgroundColor: c.surface },
+            pressed && { opacity: 0.85 },
+          ]}>
+          <Text style={[styles.txt, { color: c.text }]}>{t('orders.title')}</Text>
+        </Pressable>
+      ) : null}
+      {!onAccount ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={accountLabel}
+          hitSlop={8}
+          onPress={() => router.push('/account')}
+          style={({ pressed }) => [
+            styles.chip,
+            { borderColor: c.border, backgroundColor: c.surface },
+            pressed && { opacity: 0.85 },
+          ]}>
+          <Text style={[styles.txt, { color: c.text }]}>{accountLabel}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -44,6 +60,9 @@ const styles = StyleSheet.create({
   host: {
     position: 'absolute',
     zIndex: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   chip: {
     paddingHorizontal: 12,
