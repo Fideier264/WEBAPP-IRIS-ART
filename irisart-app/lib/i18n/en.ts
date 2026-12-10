@@ -355,6 +355,7 @@ const en: Record<TranslationKey, string> = {
   'checkout.pickProduct': 'Choose product',
   'checkout.digitalIncluded':
     'Included: digital image in the app under Orders (sign in first for best results).',
+  'checkout.emailFromAccount': 'Taken from your account — so the order shows up in the app.',
   'checkout.selection': 'Selection',
   'checkout.shipping': 'Shipping address',
   'checkout.email': 'Email',

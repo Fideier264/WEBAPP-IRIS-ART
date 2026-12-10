@@ -190,7 +190,7 @@ export default function CheckoutScreen() {
   const selected: CatalogProduct | null =
     products.find((p) => p.id === selectedId) ?? visibleProducts[0] ?? null;
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => user?.email?.trim() ?? '');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [company, setCompany] = useState('');
@@ -203,6 +203,14 @@ export default function CheckoutScreen() {
 
   const [status, setStatus] = useState<'idle' | 'uploading' | 'redirecting' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Keep checkout email tied to the signed-in account.
+  useEffect(() => {
+    const accountEmail = user?.email?.trim();
+    if (accountEmail) setEmail(accountEmail);
+  }, [user?.email]);
+
+  const emailLocked = Boolean(user?.email?.trim());
 
   const inputSurface = { backgroundColor: c.surface, borderColor: c.border, color: c.text };
   const busy = status === 'uploading' || status === 'redirecting';
@@ -559,7 +567,17 @@ export default function CheckoutScreen() {
             <Text style={[styles.sectionTitle, { color: c.pageText }]}>{t('checkout.shipping')}</Text>
             <View style={[styles.formCard, { backgroundColor: c.surface, borderColor: c.border }]}>
             <View style={styles.form}>
-              <LabeledInput label={t('checkout.email')} value={email} onChangeText={setEmail} keyboardType="email-address" style={inputSurface} labelColor={c.text} placeholderColor={c.inputPlaceholder} />
+              <LabeledInput
+                label={t('checkout.email')}
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                editable={!emailLocked}
+                hint={emailLocked ? t('checkout.emailFromAccount') : undefined}
+                style={inputSurface}
+                labelColor={c.text}
+                placeholderColor={c.inputPlaceholder}
+              />
               <LabeledInput label={t('checkout.firstName')} value={firstName} onChangeText={setFirstName} style={inputSurface} labelColor={c.text} placeholderColor={c.inputPlaceholder} />
               <LabeledInput label={t('checkout.lastName')} value={lastName} onChangeText={setLastName} style={inputSurface} labelColor={c.text} placeholderColor={c.inputPlaceholder} />
               <LabeledInput label={t('checkout.company')} value={company} onChangeText={setCompany} style={inputSurface} labelColor={c.text} placeholderColor={c.inputPlaceholder} />
@@ -651,6 +669,8 @@ function LabeledInput({
   keyboardType,
   autoCapitalize,
   maxLength,
+  editable = true,
+  hint,
   style,
   labelColor,
   placeholderColor,
@@ -661,6 +681,8 @@ function LabeledInput({
   keyboardType?: 'default' | 'email-address' | 'phone-pad';
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   maxLength?: number;
+  editable?: boolean;
+  hint?: string;
   style: { backgroundColor: string; borderColor: string; color: string };
   labelColor: string;
   placeholderColor: string;
@@ -674,6 +696,8 @@ function LabeledInput({
         keyboardType={keyboardType ?? 'default'}
         autoCapitalize={autoCapitalize ?? 'sentences'}
         maxLength={maxLength}
+        editable={editable}
+        selectTextOnFocus={editable}
         placeholderTextColor={placeholderColor}
         style={[
           styles.input,
@@ -681,9 +705,11 @@ function LabeledInput({
             backgroundColor: style.backgroundColor,
             borderColor: style.borderColor,
             color: style.color,
+            opacity: editable ? 1 : 0.72,
           },
         ]}
       />
+      {hint ? <Text style={[styles.fieldHint, { color: placeholderColor }]}>{hint}</Text> : null}
     </View>
   );
 }
@@ -769,6 +795,7 @@ const styles = StyleSheet.create({
   },
   field: { gap: 6 },
   label: { fontSize: 13, fontWeight: '600' },
+  fieldHint: { fontSize: 12, lineHeight: 16 },
   input: {
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,

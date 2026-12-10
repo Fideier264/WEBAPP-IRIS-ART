@@ -374,6 +374,7 @@ const de = {
   'checkout.pickProduct': 'Produkt wählen',
   'checkout.digitalIncluded':
     'Inklusive: digitales Bild in der App unter Bestellungen (am besten vorher anmelden).',
+  'checkout.emailFromAccount': 'Übernommen von deinem Konto — so erscheint die Bestellung in der App.',
   'checkout.selection': 'Auswahl',
   'checkout.shipping': 'Lieferadresse',
   'checkout.email': 'E-Mail',
