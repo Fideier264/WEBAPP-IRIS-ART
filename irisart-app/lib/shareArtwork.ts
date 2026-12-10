@@ -82,6 +82,66 @@ async function downloadOnWeb(localUri: string, filename: string): Promise<void> 
 }
 
 /**
+ * Download a remote print JPEG and open share / save (Orders digital delivery).
+ */
+export async function shareRemoteImage(remoteUrl: string, title?: string): Promise<void> {
+  if (!remoteUrl.startsWith('https://') && !remoteUrl.startsWith('http://')) {
+    throw new Error('Invalid image URL');
+  }
+
+  await yieldToUi(32);
+  const filename = `irisart-order-${Date.now()}.jpg`;
+
+  if (Platform.OS === 'web') {
+    const res = await withTimeout(fetch(remoteUrl), DOWNLOAD_TIMEOUT_MS, 'Download timed out');
+    if (!res.ok) throw new Error(`Download failed (${res.status})`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    try {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+    return;
+  }
+
+  const base = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? '';
+  const target = `${base}${filename}`;
+  const dl = await withTimeout(
+    FileSystem.downloadAsync(remoteUrl, target),
+    DOWNLOAD_TIMEOUT_MS,
+    'Download timed out'
+  );
+  const shareUri = toShareableUri(dl.uri);
+
+  try {
+    const Sharing = await import('expo-sharing');
+    if (await Sharing.isAvailableAsync()) {
+      await Sharing.shareAsync(shareUri, {
+        mimeType: 'image/jpeg',
+        dialogTitle: title ?? 'IrisArt',
+        UTI: 'public.jpeg',
+      });
+      return;
+    }
+  } catch {
+    /* fall through */
+  }
+
+  await Share.share({
+    url: shareUri,
+    title: title ?? 'IrisArt',
+    message: Platform.OS === 'android' ? shareUri : undefined,
+  });
+}
+
+/**
  * Renders the selected motif and opens the system share sheet (save / AirDrop / Files).
  * On web, triggers a JPEG download.
  */

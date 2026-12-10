@@ -10,6 +10,8 @@ import { getShopTextures, setShopTextures } from './shopTextures';
 export type CreateCheckoutSessionInput = {
   /** Ready print URL; omit when pendingPrint is true. */
   printFileUrl?: string;
+  /** iris-temp object path for later re-signing in Orders. */
+  printStoragePath?: string;
   /** Open Stripe before artwork upload finishes. */
   pendingPrint?: boolean;
   templateId: string;
@@ -18,6 +20,8 @@ export type CreateCheckoutSessionInput = {
   externalId?: string;
   /** Shown on Stripe line item when server catalog has no label */
   productLabel?: string;
+  /** Logged-in auth user id — links the order in the app. */
+  userId?: string;
 };
 
 export type CreateCheckoutSessionResult =
@@ -111,6 +115,7 @@ export async function requestCreateCheckoutSession(
     error?: string;
   }>('create-checkout-session', {
     printFileUrl: input.printFileUrl,
+    printStoragePath: input.printStoragePath,
     pendingPrint: input.pendingPrint === true,
     templateId: input.templateId,
     productSku: input.productSku,
@@ -120,6 +125,7 @@ export async function requestCreateCheckoutSession(
     successUrl,
     cancelUrl,
     productLabel: input.productLabel,
+    userId: input.userId,
   });
 
   if (invoke.error) {
@@ -144,11 +150,13 @@ export async function requestCreateCheckoutSession(
 /** Attach print URL after Stripe session was created with pendingPrint. */
 export async function registerCheckoutPrint(
   sessionId: string,
-  printFileUrl: string
+  printFileUrl: string,
+  printStoragePath?: string
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const invoke = await invokeEdgeFunction<{ ok?: boolean; error?: string }>('register-checkout-print', {
     sessionId,
     printFileUrl,
+    ...(printStoragePath ? { printStoragePath } : {}),
   });
   if (invoke.error) {
     return { ok: false, error: await messageFromInvokeError(invoke.error, invoke.data) };

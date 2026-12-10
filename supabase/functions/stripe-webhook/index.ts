@@ -1,9 +1,12 @@
 // Supabase Edge Function: stripe-webhook
 // On checkout.session.completed → create merchOne order (fulfillment after payment).
 // Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, MERCHONE_*, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+// Digital email: RESEND_API_KEY, RESEND_FROM_EMAIL (IrisArt <noreply@yourdomain>)
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createMerchOneOrder } from "../_shared/merchone.ts";
+import { upsertOrder } from "../_shared/ordersDb.ts";
+import { sendDigitalArtworkEmail } from "../_shared/sendDigitalArtworkEmail.ts";
 
 async function hmacSha256Hex(secret: string, payload: string): Promise<string> {
   const key = await crypto.subtle.importKey(
@@ -222,10 +225,21 @@ serve(async (req) => {
   const sessionId = typeof session.id === "string" ? session.id : null;
   const meta = (session.metadata ?? {}) as Record<string, string>;
   const productSku = meta.productSku ?? "";
+  const productLabel = (meta.productLabel ?? "").trim() || productSku;
   const metaPrintUrl = (meta.printFileUrl ?? "").trim();
+  const metaStoragePath = (meta.printStoragePath ?? "").trim();
   const printPending = (meta.printPending ?? "").trim();
   const templateId = meta.templateId ?? "";
+  const metaUserId = (meta.userId ?? "").trim();
   const externalId = meta.externalId ?? sessionId ?? `stripe_${Date.now()}`;
+  const amountTotal =
+    typeof session.amount_total === "number" && Number.isFinite(session.amount_total)
+      ? session.amount_total
+      : null;
+  const currency =
+    typeof session.currency === "string" && session.currency.trim()
+      ? session.currency.trim().toLowerCase()
+      : "eur";
 
   console.log("stripe-webhook: checkout.session.completed — print fulfillment metadata", {
     sessionId,
@@ -278,13 +292,35 @@ serve(async (req) => {
     });
   }
 
+  const buyerEmail = String(shipping.email ?? "").trim();
+  if (sessionId) {
+    const saved = await upsertOrder({
+      stripeSessionId: sessionId,
+      stripeEventId: eventId,
+      userId: metaUserId || null,
+      email: buyerEmail,
+      productSku,
+      productLabel,
+      templateId,
+      amountCents: amountTotal,
+      currency,
+      status: "paid",
+      printFileUrl,
+      printStoragePath: metaStoragePath || null,
+      shipping,
+    });
+    if (!saved.ok) {
+      console.error("stripe-webhook: orders upsert (paid) failed", saved.error);
+    }
+  }
+
   // createMerchOneOrder maps -PIC/-APO catalog SKUs → blueprint SKU + file.front.url
   // so merchOne prints the personalized image instead of the default product artwork.
   const result = await createMerchOneOrder({
     printFileUrl,
     productSku,
     shipping: {
-      email: String(shipping.email ?? ""),
+      email: buyerEmail,
       firstName: String(shipping.firstName ?? ""),
       lastName: String(shipping.lastName ?? ""),
       company: shipping.company,
@@ -301,6 +337,23 @@ serve(async (req) => {
 
   if (!result.ok) {
     console.error("stripe-webhook: merchOne failed", result.error);
+    if (sessionId) {
+      await upsertOrder({
+        stripeSessionId: sessionId,
+        stripeEventId: eventId,
+        userId: metaUserId || null,
+        email: buyerEmail,
+        productSku,
+        productLabel,
+        templateId,
+        amountCents: amountTotal,
+        currency,
+        status: "failed",
+        printFileUrl,
+        printStoragePath: metaStoragePath || null,
+        shipping,
+      });
+    }
     // 500 so Stripe retries
     return new Response(JSON.stringify({ ok: false, error: result.error }), {
       status: 500,
@@ -308,11 +361,61 @@ serve(async (req) => {
     });
   }
 
+  if (sessionId) {
+    const saved = await upsertOrder({
+      stripeSessionId: sessionId,
+      stripeEventId: eventId,
+      userId: metaUserId || null,
+      email: buyerEmail,
+      productSku,
+      productLabel,
+      templateId,
+      amountCents: amountTotal,
+      currency,
+      status: "ordered",
+      printFileUrl,
+      printStoragePath: metaStoragePath || null,
+      merchoneOrderId: result.orderId,
+      shipping,
+    });
+    if (!saved.ok) {
+      console.error("stripe-webhook: orders upsert (ordered) failed", saved.error);
+    }
+  }
+
+  // Optional email (Resend) — Orders in the app are the primary digital delivery.
+  const emailResult = await sendDigitalArtworkEmail({
+    to: buyerEmail,
+    firstName: String(shipping.firstName ?? ""),
+    printFileUrl,
+    productLabel,
+    orderRef: result.orderId ?? externalId,
+  });
+  if (!emailResult.ok) {
+    console.warn("stripe-webhook: digital artwork email skipped/failed", emailResult.error, {
+      sessionId,
+      buyerEmail,
+    });
+  } else {
+    console.log("stripe-webhook: digital artwork email sent", {
+      sessionId,
+      attached: emailResult.attached,
+      id: emailResult.id,
+    });
+  }
+
   if (eventId) await markProcessed(eventId, sessionId, result.orderId);
   console.log("stripe-webhook: fulfilled", sessionId, result.orderId);
 
-  return new Response(JSON.stringify({ received: true, orderId: result.orderId }), {
-    status: 200,
-    headers: { "content-type": "application/json" },
-  });
+  return new Response(
+    JSON.stringify({
+      received: true,
+      orderId: result.orderId,
+      digitalEmail: emailResult.ok,
+    }),
+    {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    },
+  );
 });

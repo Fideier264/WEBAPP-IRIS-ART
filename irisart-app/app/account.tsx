@@ -192,6 +192,16 @@ export default function AccountScreen() {
                 <Text style={[styles.body, { color: c.muted }]}>{user.email ?? user.id}</Text>
                 <Pressable
                   accessibilityRole="button"
+                  onPress={() => router.push('/orders')}
+                  style={({ pressed }) => [
+                    styles.secondaryBtn,
+                    { borderColor: c.border, backgroundColor: c.surfaceAlt, opacity: pressed ? 0.85 : 1 },
+                  ]}>
+                  <Text style={[styles.secondaryText, { color: c.text }]}>{t('account.orders')}</Text>
+                  <Text style={[styles.body, { color: c.muted, marginTop: 4 }]}>{t('account.ordersHint')}</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
                   disabled={busy}
                   onPress={() =>
                     run(async () => {

@@ -19,6 +19,8 @@ const de = {
   // Account
   'account.title': 'Konto',
   'account.signedIn': 'Angemeldet',
+  'account.orders': 'Meine Bestellungen',
+  'account.ordersHint': 'Status und digitales Motiv zum Speichern',
   'account.signOut': 'Abmelden',
   'account.deleteTitle': 'Konto löschen',
   'account.deleteBody':
@@ -371,7 +373,7 @@ const de = {
     'Beim Kauf einer Leinwand erhältst du zusätzlich das digitale Motiv in hoher Qualität. Das Motiv wird gedruckt und an dich verschickt.',
   'checkout.pickProduct': 'Produkt wählen',
   'checkout.digitalIncluded':
-    'Inklusive: digitales Bild zum Download nach erfolgreicher Zahlung.',
+    'Inklusive: digitales Bild in der App unter Bestellungen (am besten vorher anmelden).',
   'checkout.selection': 'Auswahl',
   'checkout.shipping': 'Lieferadresse',
   'checkout.email': 'E-Mail',
@@ -407,13 +409,30 @@ const de = {
   'orderSuccess.title': 'Danke',
   'orderSuccess.heading': 'Zahlung erfolgreich',
   'orderSuccess.body':
-    'Deine Zahlung ist eingegangen. Die Druckbestellung wird jetzt automatisch bei merchOne angelegt. Zum Kauf gehört auch das digitale Motiv — du kannst es unten speichern/teilen. Bestätigung i. d. R. per E-Mail.',
+    'Deine Zahlung ist eingegangen. Die Druckbestellung wird angelegt. Das digitale Motiv findest du unter Konto → Meine Bestellungen (mit derselben E-Mail anmelden).',
   'orderSuccess.session': 'Stripe Session: {{id}}',
   'orderSuccess.downloadDigital': 'Digitales Bild speichern',
   'orderSuccess.downloadBusy': 'Bild wird vorbereitet…',
   'orderSuccess.downloadFailed': 'Download fehlgeschlagen',
+  'orderSuccess.toOrders': 'Zu meinen Bestellungen',
   'orderSuccess.toGallery': 'Zur Galerie',
   'orderSuccess.newScan': 'Neuer Scan',
+
+  'orders.title': 'Bestellungen',
+  'orders.needLoginTitle': 'Anmelden',
+  'orders.needLogin':
+    'Melde dich an, um Bestellungen und das digitale Motiv zu sehen. Gastkäufe erscheinen, wenn die Checkout-E-Mail mit dem Konto übereinstimmt.',
+  'orders.emptyTitle': 'Noch keine Bestellungen',
+  'orders.emptyBody': 'Nach einem Leinwand-Kauf erscheinen sie hier mit Status und Download.',
+  'orders.emailHint': 'Tipp: Dieselbe E-Mail wie beim Checkout verwenden.',
+  'orders.retry': 'Erneut laden',
+  'orders.saveDigital': 'Digitales Bild speichern',
+  'orders.downloadFailed': 'Download fehlgeschlagen',
+  'orders.digitalPending': 'Digitales Motiv wird noch vorbereitet…',
+  'orders.statusPaid': 'Bezahlt',
+  'orders.statusOrdered': 'In Produktion',
+  'orders.statusFailed': 'Druckauftrag fehlgeschlagen',
+  'orders.untitled': 'IrisArt Bestellung',
 
   // Catalog labels
   'catalog.canvas': 'Leinwand',

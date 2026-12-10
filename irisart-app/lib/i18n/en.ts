@@ -18,6 +18,8 @@ const en: Record<TranslationKey, string> = {
 
   'account.title': 'Account',
   'account.signedIn': 'Signed in',
+  'account.orders': 'My orders',
+  'account.ordersHint': 'Status and digital artwork to save',
   'account.signOut': 'Sign out',
   'account.deleteTitle': 'Delete account',
   'account.deleteBody':
@@ -352,7 +354,7 @@ const en: Record<TranslationKey, string> = {
     'When you buy a canvas you also get the digital artwork in high quality. The motif is printed and shipped to you.',
   'checkout.pickProduct': 'Choose product',
   'checkout.digitalIncluded':
-    'Included: digital image download after successful payment.',
+    'Included: digital image in the app under Orders (sign in first for best results).',
   'checkout.selection': 'Selection',
   'checkout.shipping': 'Shipping address',
   'checkout.email': 'Email',
@@ -385,13 +387,30 @@ const en: Record<TranslationKey, string> = {
   'orderSuccess.title': 'Thank you',
   'orderSuccess.heading': 'Payment successful',
   'orderSuccess.body':
-    'Your payment was received. The print order is being created at merchOne. Your purchase includes the digital artwork — save or share it below. You’ll usually get an email confirmation.',
+    'Your payment was received. The print order is being created. Find your digital artwork under Account → My orders (sign in with the same email).',
   'orderSuccess.session': 'Stripe session: {{id}}',
   'orderSuccess.downloadDigital': 'Save digital image',
   'orderSuccess.downloadBusy': 'Preparing image…',
   'orderSuccess.downloadFailed': 'Download failed',
+  'orderSuccess.toOrders': 'Go to my orders',
   'orderSuccess.toGallery': 'To gallery',
   'orderSuccess.newScan': 'New scan',
+
+  'orders.title': 'Orders',
+  'orders.needLoginTitle': 'Sign in',
+  'orders.needLogin':
+    'Sign in to see orders and your digital artwork. Guest purchases appear when the checkout email matches your account.',
+  'orders.emptyTitle': 'No orders yet',
+  'orders.emptyBody': 'After a canvas purchase they show up here with status and download.',
+  'orders.emailHint': 'Tip: use the same email as at checkout.',
+  'orders.retry': 'Retry',
+  'orders.saveDigital': 'Save digital image',
+  'orders.downloadFailed': 'Download failed',
+  'orders.digitalPending': 'Digital artwork is still being prepared…',
+  'orders.statusPaid': 'Paid',
+  'orders.statusOrdered': 'In production',
+  'orders.statusFailed': 'Print order failed',
+  'orders.untitled': 'IrisArt order',
 
   'catalog.canvas': 'Canvas',
   'catalog.galleryCanvas': 'Gallery canvas',

@@ -95,6 +95,16 @@ export default function OrderSuccessScreen() {
 
         <Pressable
           accessibilityRole="button"
+          onPress={() => router.replace('/orders')}
+          style={({ pressed }) => [
+            styles.primaryBtn,
+            { backgroundColor: c.tint, opacity: pressed ? 0.9 : 1, marginTop: digital ? 10 : 0 },
+          ]}>
+          <Text style={styles.primaryText}>{t('orderSuccess.toOrders')}</Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
           onPress={() => router.replace('/library')}
           style={({ pressed }) => [
             styles.secondaryBtn,

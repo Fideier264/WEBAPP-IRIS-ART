@@ -39,7 +39,7 @@ async function upsertPendingPrint(sessionId: string, printFileUrl: string): Prom
     throw new Error("Server misconfigured: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing.");
   }
 
-  const resp = await fetch(`${url}/rest/v1/checkout_pending_prints`, {
+  const resp = await fetch(`${url}/rest/v1/checkout_pending_prints?on_conflict=session_id`, {
     method: "POST",
     headers: {
       apikey: key,
@@ -62,10 +62,12 @@ async function patchStripeSessionMetadata(
   stripeKey: string,
   sessionId: string,
   printFileUrl: string,
+  printStoragePath?: string,
 ): Promise<void> {
   const form = new URLSearchParams();
   form.set("metadata[printFileUrl]", printFileUrl);
   form.set("metadata[printPending]", "0");
+  if (printStoragePath) form.set("metadata[printStoragePath]", printStoragePath.slice(0, 240));
   const resp = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, {
     method: "POST",
     headers: {
@@ -101,15 +103,17 @@ serve(async (req) => {
     );
   }
 
-  let body: { sessionId?: string; printFileUrl?: string };
+  let body: { sessionId?: string; printFileUrl?: string; printStoragePath?: string };
   try {
-    body = (await req.json()) as { sessionId?: string; printFileUrl?: string };
+    body = (await req.json()) as { sessionId?: string; printFileUrl?: string; printStoragePath?: string };
   } catch {
     return json({ ok: false, error: "Invalid JSON body." }, { status: 200, headers: cors });
   }
 
   const sessionId = typeof body.sessionId === "string" ? body.sessionId.trim() : "";
   const printFileUrl = typeof body.printFileUrl === "string" ? body.printFileUrl.trim() : "";
+  const printStoragePath =
+    typeof body.printStoragePath === "string" ? body.printStoragePath.trim().slice(0, 240) : "";
 
   if (!sessionId || !sessionId.startsWith("cs_")) {
     return json({ ok: false, error: "sessionId is required." }, { status: 200, headers: cors });
@@ -123,7 +127,7 @@ serve(async (req) => {
 
   try {
     await upsertPendingPrint(sessionId, printFileUrl);
-    await patchStripeSessionMetadata(stripeKey, sessionId, printFileUrl);
+    await patchStripeSessionMetadata(stripeKey, sessionId, printFileUrl, printStoragePath || undefined);
     return json({ ok: true, sessionId }, { status: 200, headers: cors });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

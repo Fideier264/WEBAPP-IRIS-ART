@@ -97,12 +97,16 @@ Ruft `POST https://api.merchone.com/api/v1/orders` mit **Basic Auth** auf.
 
 ### Stripe Checkout (`create-checkout-session` + `stripe-webhook`)
 
-**Flow:** App lädt Druckdatei hoch → `create-checkout-session` → Redirect zu Stripe → nach Zahlung `checkout.session.completed` → Webhook legt merchOne-Order an.
+**Flow:** App lädt Druckdatei hoch → `create-checkout-session` → Redirect zu Stripe → nach Zahlung `checkout.session.completed` → Webhook speichert Zeile in `orders` (In-App Bestellungen + Digital-Download), legt merchOne-Order an; optional Resend-Mail wenn Secrets gesetzt.
+
+**In-App Orders:** Migration `20260427120000_orders.sql` · Function `list-my-orders` (User-JWT) · UI `/orders` unter Konto.
 
 | Secret | Bedeutung |
 |--------|-----------|
 | **`STRIPE_SECRET_KEY`** | Live: `sk_live_…` · Test: `sk_test_…` |
 | **`STRIPE_WEBHOOK_SECRET`** | `whsec_…` vom **gleichen** Modus (Live- oder Test-Webhook) |
+| **`RESEND_API_KEY`** | Resend API-Key für die Digital-Bild-Mail nach Kauf |
+| **`RESEND_FROM_EMAIL`** | Absender, z. B. `IrisArt <noreply@irisart.app>` (Domain in Resend verifizieren) |
 
 #### Go-live checklist (echter Shop)
 
@@ -127,7 +131,10 @@ Ruft `POST https://api.merchone.com/api/v1/orders` mit **Basic Auth** auf.
 ```bash
 supabase functions deploy create-checkout-session
 supabase functions deploy stripe-webhook --no-verify-jwt
+supabase functions deploy register-checkout-print
+supabase functions deploy list-my-orders
 ```
+SQL: Migration `orders` im Supabase SQL Editor ausführen (oder `supabase db push`).
 
 **Stripe Dashboard → Developers → Webhooks:** Endpoint  
 `https://<PROJECT_REF>.supabase.co/functions/v1/stripe-webhook`  

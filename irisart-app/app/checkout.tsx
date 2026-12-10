@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ArtTemplateComposite } from '@/components/ArtTemplateComposite';
 import { useAppColors } from '@/lib/appTheme';
+import { useAuth } from '@/lib/auth';
 import { ACCOUNT_HEADER_CLEARANCE } from '@/constants/Layout';
 import {
   openCheckoutUrl,
@@ -78,6 +79,7 @@ export default function CheckoutScreen() {
   const productGap = 10;
   const cardW = Math.floor((width - 36 - productGap * (productCols - 1)) / productCols);
   const t = useT();
+  const { user } = useAuth();
 
   const params = useLocalSearchParams<{
     textureUri?: string | string[];
@@ -331,16 +333,19 @@ export default function CheckoutScreen() {
       };
       const productLabel = `IrisArt ${stripeTitle} · ${template.title}`;
       const externalId = `irisart_${Date.now()}`;
+      const userId = user?.id;
 
       const res =
         ready.kind === 'ready'
           ? await requestCreateCheckoutSession({
               printFileUrl: ready.r.printFileUrl,
+              printStoragePath: ready.r.storagePath,
               templateId,
               productSku: selected.sku,
               productLabel,
               shipping,
               externalId,
+              userId,
             })
           : await requestCreateCheckoutSession({
               pendingPrint: true,
@@ -349,6 +354,7 @@ export default function CheckoutScreen() {
               productLabel,
               shipping,
               externalId,
+              userId,
             });
 
       if (!res.ok) {
@@ -360,8 +366,8 @@ export default function CheckoutScreen() {
       if (ready.kind === 'pending') {
         // Finish upload while the customer pays in Stripe.
         void artworkPromise
-          .then(async ({ printFileUrl }) => {
-            const reg = await registerCheckoutPrint(res.sessionId, printFileUrl);
+          .then(async ({ printFileUrl, storagePath }) => {
+            const reg = await registerCheckoutPrint(res.sessionId, printFileUrl, storagePath);
             if (!reg.ok) {
               console.warn('register-checkout-print failed', reg.error);
             }

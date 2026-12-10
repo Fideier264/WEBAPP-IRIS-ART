@@ -89,6 +89,10 @@ type Body = {
   cancelUrl?: string;
   externalId?: string;
   productLabel?: string;
+  /** Logged-in Supabase auth user id (optional — links order in the app). */
+  userId?: string;
+  /** Storage object path in iris-temp (e.g. orders/….jpg) for fresh signed URLs later. */
+  printStoragePath?: string;
 };
 
 function isAllowedReturnUrl(urlStr: string, appOrigin: string | null): boolean {
@@ -140,9 +144,15 @@ serve(async (req) => {
   }
 
   const printFileUrl = typeof body.printFileUrl === "string" ? body.printFileUrl.trim() : "";
+  const printStoragePath =
+    typeof body.printStoragePath === "string" ? body.printStoragePath.trim().slice(0, 240) : "";
   const pendingPrint = body.pendingPrint === true;
   const templateId = typeof body.templateId === "string" ? body.templateId.trim() : "";
   const productSku = typeof body.productSku === "string" ? body.productSku.trim() : "";
+  const userId =
+    typeof body.userId === "string" && /^[0-9a-f-]{36}$/i.test(body.userId.trim())
+      ? body.userId.trim()
+      : "";
   const sh = body.shipping;
 
   if (pendingPrint) {
@@ -292,6 +302,8 @@ serve(async (req) => {
   form.set("metadata[shipping]", shippingJson);
   form.set("metadata[externalId]", externalId);
   form.set("metadata[productLabel]", productLabel.slice(0, 450));
+  if (userId) form.set("metadata[userId]", userId);
+  if (printStoragePath) form.set("metadata[printStoragePath]", printStoragePath);
   // Live mode: forces Stripe payment receipt to the checkout email (independent of Dashboard toggles).
   // Test mode: Stripe does not auto-send receipts — use Dashboard → Payment → Send receipt to verify.
   form.set("payment_intent_data[receipt_email]", email);
@@ -300,6 +312,8 @@ serve(async (req) => {
   form.set("payment_intent_data[metadata][printPending]", printPendingFlag);
   form.set("payment_intent_data[metadata][templateId]", templateId);
   form.set("payment_intent_data[metadata][externalId]", externalId);
+  if (userId) form.set("payment_intent_data[metadata][userId]", userId);
+  if (printStoragePath) form.set("payment_intent_data[metadata][printStoragePath]", printStoragePath);
 
   try {
     const resp = await fetch("https://api.stripe.com/v1/checkout/sessions", {

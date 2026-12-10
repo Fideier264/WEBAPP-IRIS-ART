@@ -84,6 +84,7 @@ function RootLayoutNavInner() {
           <Stack.Screen name="shop" options={{ headerShown: false }} />
           <Stack.Screen name="checkout" options={{ headerShown: false }} />
           <Stack.Screen name="order-success" options={{ headerShown: false }} />
+          <Stack.Screen name="orders" options={{ headerShown: false }} />
           <Stack.Screen name="results" options={{ headerShown: false }} />
           <Stack.Screen name="+not-found" />
         </Stack>
