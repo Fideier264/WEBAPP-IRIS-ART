@@ -1,10 +1,28 @@
-[
+﻿[
   {
     "sku": "CVS0200201LMF2-PIC83638470",
     "title": "20 × 20 cm",
     "category": "canvas",
     "categoryLabel": "Leinwand",
     "priceEur": 19.99,
+    "printAspectRatio": 1,
+    "description": "Galerie-Leinwand"
+  },
+  {
+    "sku": "CVS0400401LMF2",
+    "title": "40 × 40 cm",
+    "category": "canvas",
+    "categoryLabel": "Leinwand",
+    "priceEur": 69.9,
+    "printAspectRatio": 1,
+    "description": "Galerie-Leinwand"
+  },
+  {
+    "sku": "CVS0600601LMF2",
+    "title": "60 × 60 cm",
+    "category": "canvas",
+    "categoryLabel": "Leinwand",
+    "priceEur": 89.9,
     "printAspectRatio": 1,
     "description": "Galerie-Leinwand"
   }

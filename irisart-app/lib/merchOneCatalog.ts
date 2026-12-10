@@ -198,13 +198,24 @@ function bundledProducts(): CatalogProduct[] {
 function demoProducts(): CatalogProduct[] {
   return [
     {
-      id: 'demo_canvas_30',
+      id: 'demo_canvas_20',
       sku: '',
-      title: '30 × 30 cm',
+      title: '20 × 20 cm',
       category: 'canvas',
       categoryLabel: 'Leinwand',
-      priceEur: 49.9,
-      priceLabel: formatEur(49.9),
+      priceEur: 19.99,
+      priceLabel: formatEur(19.99),
+      printAspectRatio: 1,
+      description: 'Galerie-Leinwand (Demo — SKU fehlt)',
+    },
+    {
+      id: 'demo_canvas_40',
+      sku: '',
+      title: '40 × 40 cm',
+      category: 'canvas',
+      categoryLabel: 'Leinwand',
+      priceEur: 69.9,
+      priceLabel: formatEur(69.9),
       printAspectRatio: 1,
       description: 'Galerie-Leinwand (Demo — SKU fehlt)',
     },

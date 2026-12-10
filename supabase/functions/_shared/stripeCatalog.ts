@@ -21,6 +21,16 @@ const BUNDLED_CATALOG: PricedProduct[] = [
     amountCents: 1999,
     label: "IrisArt Leinwand 20 × 20 cm",
   },
+  {
+    sku: "CVS0400401LMF2",
+    amountCents: 6990,
+    label: "IrisArt Leinwand 40 × 40 cm",
+  },
+  {
+    sku: "CVS0600601LMF2",
+    amountCents: 8990,
+    label: "IrisArt Leinwand 60 × 60 cm",
+  },
 ];
 
 function amountFromRow(row: CatalogRow): number | null {
