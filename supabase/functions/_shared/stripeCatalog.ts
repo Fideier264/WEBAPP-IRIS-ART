@@ -73,6 +73,27 @@ function legacySizeCatalog(): PricedProduct[] {
   return out;
 }
 
+/** Configurator SKUs embed art as `-PIC########` / `-APO########` — price keys often use the blueprint. */
+function toBlueprintSku(sku: string): string {
+  return sku.trim().replace(/-(?:PIC|APO)\d+$/i, "");
+}
+
+function skuAliases(sku: string): string[] {
+  const exact = sku.trim();
+  const blueprint = toBlueprintSku(exact);
+  const out = [exact];
+  if (blueprint && blueprint !== exact) out.push(blueprint);
+  return out;
+}
+
+function findBySkuAliases<T extends { sku: string }>(
+  list: T[],
+  productSku: string,
+): T | undefined {
+  const aliases = new Set(skuAliases(productSku).map((s) => s.toLowerCase()));
+  return list.find((p) => aliases.has(p.sku.trim().toLowerCase()));
+}
+
 /**
  * Resolve price for a merchOne SKU.
  * Priority:
@@ -80,17 +101,24 @@ function legacySizeCatalog(): PricedProduct[] {
  * 2) STRIPE_AMOUNT_BY_SKU JSON {"sku":1999}
  * 3) Any MERCHONE_SKU_CANVAS_<N>CM + STRIPE_AMOUNT_CENTS_<N>CM
  * 4) Bundled default catalog (repo productCatalog.json)
+ *
+ * Matching ignores -PIC/-APO suffixes so app configurator SKUs still price.
  */
 export function resolvePricedProduct(productSku: string): PricedProduct | null {
   const sku = productSku.trim();
   if (!sku) return null;
+  const aliases = skuAliases(sku);
 
   const catalogRaw = Deno.env.get("STRIPE_PRODUCT_CATALOG")?.trim();
   if (catalogRaw) {
     try {
       const rows = JSON.parse(catalogRaw) as CatalogRow[];
       if (Array.isArray(rows)) {
-        const hit = rows.find((r) => typeof r.sku === "string" && r.sku.trim() === sku);
+        const hit = rows.find(
+          (r) =>
+            typeof r.sku === "string" &&
+            aliases.some((a) => a.toLowerCase() === r.sku!.trim().toLowerCase()),
+        );
         const amount = hit ? amountFromRow(hit) : null;
         if (hit && amount) {
           return {
@@ -109,20 +137,31 @@ export function resolvePricedProduct(productSku: string): PricedProduct | null {
   if (rawMap) {
     try {
       const map = JSON.parse(rawMap) as Record<string, number>;
-      const amount = map[sku];
-      if (typeof amount === "number" && amount > 0) {
-        return { sku, amountCents: Math.round(amount), label: `IrisArt Leinwand (${sku})` };
+      for (const a of aliases) {
+        const amount = map[a];
+        if (typeof amount === "number" && amount > 0) {
+          return { sku, amountCents: Math.round(amount), label: `IrisArt Leinwand (${sku})` };
+        }
       }
     } catch {
       /* ignore */
     }
   }
 
-  const legacyHit = legacySizeCatalog().find((p) => p.sku === sku);
-  if (legacyHit) return legacyHit;
+  const legacyHit = findBySkuAliases(legacySizeCatalog(), sku);
+  if (legacyHit) return { ...legacyHit, sku };
 
-  const bundled = BUNDLED_CATALOG.find((p) => p.sku === sku);
-  if (bundled) return bundled;
+  // Also match legacy by size if SKU encodes CVS0xx0xx…
+  const sizeFromSku = sku.match(/^CVS0*(\d{2})0*\1/i)?.[1];
+  if (sizeFromSku) {
+    const bySize = legacySizeCatalog().find((p) =>
+      p.label.includes(`${Number(sizeFromSku)} × ${Number(sizeFromSku)}`),
+    );
+    if (bySize) return { ...bySize, sku };
+  }
+
+  const bundled = findBySkuAliases(BUNDLED_CATALOG, sku);
+  if (bundled) return { ...bundled, sku };
 
   return null;
 }
