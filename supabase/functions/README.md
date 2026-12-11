@@ -138,7 +138,8 @@ SQL: Migration `orders` im Supabase SQL Editor ausführen (oder `supabase db pus
 
 **Stripe Dashboard → Developers → Webhooks:** Endpoint  
 `https://<PROJECT_REF>.supabase.co/functions/v1/stripe-webhook`  
-Event: `checkout.session.completed`
+Event: `checkout.session.completed` (Snapshot **oder** Thin — Thin wird per API nachgeladen).  
+Live-Endpoint braucht Live-`whsec_…` als `STRIPE_WEBHOOK_SECRET` + `sk_live_…` als `STRIPE_SECRET_KEY`.
 
 **App (.env):** SKUs + optionale Anzeige-Preise `EXPO_PUBLIC_PRICE_EUR_30CM` / `60CM`, optional `EXPO_PUBLIC_APP_ORIGIN`.
 

@@ -1,5 +1,5 @@
 // Supabase Edge Function: stripe-webhook
-// On checkout.session.completed → create merchOne order (fulfillment after payment).
+// On checkout.session.completed (snapshot or thin) → create merchOne order.
 // Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, MERCHONE_*, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 // Digital email: RESEND_API_KEY, RESEND_FROM_EMAIL (IrisArt <noreply@yourdomain>)
 
@@ -59,7 +59,7 @@ async function alreadyProcessed(eventId: string): Promise<boolean> {
   if (!url || !key) return false;
 
   const resp = await fetch(
-    `${url}/rest/v1/stripe_webhook_events?event_id=eq.${encodeURIComponent(eventId)}&select=event_id`,
+    `${url}/rest/v1/stripe_webhook_events?event_id=eq.${encodeURIComponent(eventId)}&select=event_id,session_id,merchone_order_id`,
     {
       headers: {
         apikey: key,
@@ -68,8 +68,15 @@ async function alreadyProcessed(eventId: string): Promise<boolean> {
     },
   );
   if (!resp.ok) return false;
-  const rows = (await resp.json()) as unknown[];
-  return Array.isArray(rows) && rows.length > 0;
+  const rows = (await resp.json()) as Array<{
+    event_id?: string;
+    session_id?: string | null;
+    merchone_order_id?: string | null;
+  }>;
+  if (!Array.isArray(rows) || rows.length === 0) return false;
+  // Rows marked while ignoring thin events (no session) must be allowed to retry.
+  const row = rows[0]!;
+  return Boolean(row.merchone_order_id || row.session_id);
 }
 
 async function markProcessed(
@@ -81,13 +88,13 @@ async function markProcessed(
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return;
 
-  await fetch(`${url}/rest/v1/stripe_webhook_events`, {
+  await fetch(`${url}/rest/v1/stripe_webhook_events?on_conflict=event_id`, {
     method: "POST",
     headers: {
       apikey: key,
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
-      Prefer: "resolution=ignore-duplicates",
+      Prefer: "resolution=merge-duplicates",
     },
     body: JSON.stringify({
       event_id: eventId,
@@ -104,6 +111,71 @@ function isHttpsUrl(s: string) {
   } catch {
     return false;
   }
+}
+
+function isCheckoutSessionCompleted(type: string): boolean {
+  return (
+    type === "checkout.session.completed" ||
+    type === "v1.checkout.session.completed" ||
+    type.endsWith("checkout.session.completed")
+  );
+}
+
+type StripeSession = {
+  id?: string;
+  metadata?: Record<string, string>;
+  amount_total?: number;
+  currency?: string;
+  payment_status?: string;
+};
+
+async function fetchCheckoutSession(
+  stripeKey: string,
+  sessionId: string,
+): Promise<StripeSession | null> {
+  try {
+    const resp = await fetch(
+      `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
+      { headers: { Authorization: `Bearer ${stripeKey}` } },
+    );
+    if (!resp.ok) {
+      console.error("stripe-webhook: session retrieve failed", resp.status, await resp.text().catch(() => ""));
+      return null;
+    }
+    return (await resp.json()) as StripeSession;
+  } catch (e) {
+    console.error("stripe-webhook: session retrieve error", e);
+    return null;
+  }
+}
+
+/**
+ * Snapshot events: data.object = Checkout Session.
+ * Thin events (Payload style Thin): only related_object.id — fetch full session via API.
+ */
+async function resolveCheckoutSession(
+  event: Record<string, unknown>,
+  stripeKey: string,
+): Promise<StripeSession | null> {
+  const data = event.data;
+  if (data && typeof data === "object") {
+    const obj = (data as { object?: StripeSession }).object;
+    if (obj && typeof obj === "object" && typeof obj.id === "string" && obj.id.startsWith("cs_")) {
+      // Prefer live retrieve so metadata patches (printFileUrl) are included.
+      const fresh = await fetchCheckoutSession(stripeKey, obj.id);
+      return fresh ?? obj;
+    }
+  }
+
+  const related = event.related_object;
+  if (related && typeof related === "object") {
+    const id = (related as { id?: string }).id;
+    if (typeof id === "string" && id.startsWith("cs_")) {
+      return await fetchCheckoutSession(stripeKey, id);
+    }
+  }
+
+  return null;
 }
 
 async function lookupPendingPrint(sessionId: string): Promise<string | null> {
@@ -137,29 +209,17 @@ async function resolvePrintFileUrl(
   if (metaUrl && isHttpsUrl(metaUrl)) return metaUrl;
   if (!sessionId) return null;
 
-  // Brief poll: client may still be uploading when payment completes.
   for (let i = 0; i < 6; i++) {
     const pending = await lookupPendingPrint(sessionId);
     if (pending) return pending;
     if (i < 5) await new Promise((r) => setTimeout(r, 1500));
   }
 
-  // Re-fetch Stripe session metadata in case register-checkout-print patched it.
   const stripeKey = Deno.env.get("STRIPE_SECRET_KEY")?.trim();
   if (stripeKey) {
-    try {
-      const resp = await fetch(
-        `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
-        { headers: { Authorization: `Bearer ${stripeKey}` } },
-      );
-      if (resp.ok) {
-        const session = (await resp.json()) as { metadata?: Record<string, string> };
-        const fresh = session.metadata?.printFileUrl?.trim() ?? "";
-        if (fresh && isHttpsUrl(fresh)) return fresh;
-      }
-    } catch (e) {
-      console.warn("stripe-webhook: stripe session refresh failed", e);
-    }
+    const session = await fetchCheckoutSession(stripeKey, sessionId);
+    const fresh = session?.metadata?.printFileUrl?.trim() ?? "";
+    if (fresh && isHttpsUrl(fresh)) return fresh;
   }
 
   if (printPending === "1" || !metaUrl) {
@@ -206,19 +266,21 @@ serve(async (req) => {
     });
   }
 
-  if (type !== "checkout.session.completed") {
-    if (eventId) await markProcessed(eventId, null, null);
-    return new Response(JSON.stringify({ received: true }), {
+  if (!isCheckoutSessionCompleted(type)) {
+    console.log("stripe-webhook: ignoring event type", type);
+    return new Response(JSON.stringify({ received: true, ignored: type }), {
       status: 200,
       headers: { "content-type": "application/json" },
     });
   }
 
-  const session = event.data && typeof event.data === "object"
-    ? (event.data as { object?: Record<string, unknown> }).object
-    : undefined;
-
+  const session = await resolveCheckoutSession(event, stripeKey);
   if (!session || typeof session !== "object") {
+    console.error("stripe-webhook: could not resolve checkout session", {
+      type,
+      eventId,
+      related: event.related_object ?? null,
+    });
     return new Response("missing session", { status: 400 });
   }
 
@@ -243,12 +305,14 @@ serve(async (req) => {
 
   console.log("stripe-webhook: checkout.session.completed — print fulfillment metadata", {
     sessionId,
+    eventType: type,
     templateId: templateId || "(missing)",
     printFileUrl: metaPrintUrl || "(missing)",
     printPending: printPending || "0",
     productSku: productSku || "(missing)",
     externalId,
   });
+
   let shipping: Record<string, string> = {};
   try {
     shipping = JSON.parse(meta.shipping ?? "{}") as Record<string, string>;
@@ -269,7 +333,6 @@ serve(async (req) => {
       printPending,
       metaPrintUrl: metaPrintUrl || "(empty)",
     });
-    // 500 so Stripe retries until register-checkout-print finishes.
     return new Response(JSON.stringify({ ok: false, error: "printFileUrl pending" }), {
       status: 500,
       headers: { "content-type": "application/json" },
@@ -314,8 +377,6 @@ serve(async (req) => {
     }
   }
 
-  // createMerchOneOrder maps -PIC/-APO catalog SKUs → blueprint SKU + file.front.url
-  // so merchOne prints the personalized image instead of the default product artwork.
   const result = await createMerchOneOrder({
     printFileUrl,
     productSku,
@@ -354,7 +415,6 @@ serve(async (req) => {
         shipping,
       });
     }
-    // 500 so Stripe retries
     return new Response(JSON.stringify({ ok: false, error: result.error }), {
       status: 500,
       headers: { "content-type": "application/json" },
@@ -383,7 +443,6 @@ serve(async (req) => {
     }
   }
 
-  // Optional email (Resend) — Orders in the app are the primary digital delivery.
   const emailResult = await sendDigitalArtworkEmail({
     to: buyerEmail,
     firstName: String(shipping.firstName ?? ""),
@@ -405,13 +464,14 @@ serve(async (req) => {
   }
 
   if (eventId) await markProcessed(eventId, sessionId, result.orderId);
-  console.log("stripe-webhook: fulfilled", sessionId, result.orderId);
+  console.log("stripe-webhook: fulfilled", sessionId, result.orderId, { isTest: result.isTest });
 
   return new Response(
     JSON.stringify({
       received: true,
       orderId: result.orderId,
       digitalEmail: emailResult.ok,
+      isTest: result.isTest,
     }),
     {
       status: 200,
