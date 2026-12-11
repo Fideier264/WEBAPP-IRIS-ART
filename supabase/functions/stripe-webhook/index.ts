@@ -121,6 +121,91 @@ function isCheckoutSessionCompleted(type: string): boolean {
   );
 }
 
+function isChargeRefunded(type: string): boolean {
+  return (
+    type === "charge.refunded" ||
+    type === "v1.charge.refunded" ||
+    type.endsWith("charge.refunded")
+  );
+}
+
+async function markOrderCancelledBySession(sessionId: string): Promise<boolean> {
+  const url = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key || !sessionId) return false;
+  const resp = await fetch(
+    `${url}/rest/v1/orders?stripe_session_id=eq.${encodeURIComponent(sessionId)}`,
+    {
+      method: "PATCH",
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({ status: "cancelled", updated_at: new Date().toISOString() }),
+    },
+  );
+  return resp.ok;
+}
+
+async function findCheckoutSessionIdForPaymentIntent(
+  stripeKey: string,
+  paymentIntentId: string,
+): Promise<string | null> {
+  try {
+    const q = new URLSearchParams({
+      payment_intent: paymentIntentId,
+      limit: "1",
+    });
+    const resp = await fetch(`https://api.stripe.com/v1/checkout/sessions?${q}`, {
+      headers: { Authorization: `Bearer ${stripeKey}` },
+    });
+    if (!resp.ok) return null;
+    const parsed = (await resp.json()) as { data?: Array<{ id?: string }> };
+    const id = parsed.data?.[0]?.id;
+    return typeof id === "string" && id.startsWith("cs_") ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveRefundedSessionId(
+  event: Record<string, unknown>,
+  stripeKey: string,
+): Promise<string | null> {
+  const data = event.data;
+  if (data && typeof data === "object") {
+    const charge = (data as { object?: Record<string, unknown> }).object;
+    if (charge && typeof charge === "object") {
+      const pi = charge.payment_intent;
+      if (typeof pi === "string" && pi.startsWith("pi_")) {
+        return await findCheckoutSessionIdForPaymentIntent(stripeKey, pi);
+      }
+    }
+  }
+  const related = event.related_object;
+  if (related && typeof related === "object") {
+    const id = (related as { id?: string }).id;
+    if (typeof id === "string" && id.startsWith("ch_")) {
+      try {
+        const resp = await fetch(`https://api.stripe.com/v1/charges/${encodeURIComponent(id)}`, {
+          headers: { Authorization: `Bearer ${stripeKey}` },
+        });
+        if (resp.ok) {
+          const charge = (await resp.json()) as { payment_intent?: string };
+          if (typeof charge.payment_intent === "string") {
+            return await findCheckoutSessionIdForPaymentIntent(stripeKey, charge.payment_intent);
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  return null;
+}
+
 type StripeSession = {
   id?: string;
   metadata?: Record<string, string>;
@@ -261,6 +346,24 @@ serve(async (req) => {
 
   if (eventId && (await alreadyProcessed(eventId))) {
     return new Response(JSON.stringify({ received: true, duplicate: true }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }
+
+  if (isChargeRefunded(type)) {
+    const sessionId = await resolveRefundedSessionId(event, stripeKey);
+    if (sessionId) {
+      const ok = await markOrderCancelledBySession(sessionId);
+      console.log("stripe-webhook: refund → cancelled", { sessionId, ok, eventId });
+      if (eventId) await markProcessed(eventId, sessionId, null);
+      return new Response(JSON.stringify({ received: true, cancelled: ok, sessionId }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    console.warn("stripe-webhook: refund without checkout session", { eventId, type });
+    return new Response(JSON.stringify({ received: true, cancelled: false }), {
       status: 200,
       headers: { "content-type": "application/json" },
     });

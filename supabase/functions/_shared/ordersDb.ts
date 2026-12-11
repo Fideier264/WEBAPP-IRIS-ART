@@ -12,7 +12,7 @@ export type OrderUpsert = {
   templateId: string;
   amountCents?: number | null;
   currency?: string;
-  status: "paid" | "ordered" | "failed";
+  status: "paid" | "ordered" | "failed" | "cancelled" | "shipped";
   printFileUrl?: string | null;
   printStoragePath?: string | null;
   merchoneOrderId?: string | null;

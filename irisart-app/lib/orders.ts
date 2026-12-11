@@ -15,6 +15,8 @@ export type AppOrder = {
   merchoneOrderId: string | null;
   createdAt: string;
   hasDigital: boolean;
+  /** Server hint: eta_eu | shipped | null */
+  deliveryHint?: string | null;
 };
 
 export type ListMyOrdersResult =

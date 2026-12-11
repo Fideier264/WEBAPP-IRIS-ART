@@ -4,6 +4,7 @@
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createSignedPrintUrl } from "../_shared/ordersDb.ts";
+import { fetchMerchOneOrderStatus, mapMerchOneStatusToApp } from "../_shared/merchone.ts";
 
 function json(data: unknown, init: ResponseInit = {}) {
   return new Response(JSON.stringify(data), {
@@ -139,6 +140,30 @@ serve(async (req) => {
       const fresh = await createSignedPrintUrl(row.print_storage_path);
       if (fresh) printFileUrl = fresh;
     }
+
+    let status = row.status;
+    // Refresh production/shipping status from merchOne when we have an order id.
+    if (row.merchone_order_id && status !== "cancelled" && status !== "failed") {
+      const remote = await fetchMerchOneOrderStatus(row.merchone_order_id);
+      if (remote) {
+        const mapped = mapMerchOneStatusToApp(remote.status);
+        if (mapped && mapped !== status) {
+          status = mapped;
+          await fetch(`${url}/rest/v1/orders?id=eq.${encodeURIComponent(row.id)}`, {
+            method: "PATCH",
+            headers: {
+              apikey: key,
+              Authorization: `Bearer ${key}`,
+              "Content-Type": "application/json",
+              Prefer: "return=minimal",
+            },
+            body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
+          }).catch(() => null);
+        }
+      }
+    }
+
+    const showEta = status === "paid" || status === "ordered";
     orders.push({
       id: row.id,
       stripeSessionId: row.stripe_session_id,
@@ -148,11 +173,12 @@ serve(async (req) => {
       templateId: row.template_id,
       amountCents: row.amount_cents,
       currency: row.currency,
-      status: row.status,
+      status,
       printFileUrl,
       merchoneOrderId: row.merchone_order_id,
       createdAt: row.created_at,
       hasDigital: Boolean(printFileUrl),
+      deliveryHint: showEta ? "eta_eu" : status === "shipped" ? "shipped" : null,
     });
   }
 

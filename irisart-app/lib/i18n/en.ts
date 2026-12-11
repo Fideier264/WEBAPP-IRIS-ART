@@ -410,7 +410,12 @@ const en: Record<TranslationKey, string> = {
   'orders.digitalPending': 'Digital artwork is still being prepared…',
   'orders.statusPaid': 'Paid',
   'orders.statusOrdered': 'In production',
+  'orders.statusShipped': 'On the way',
+  'orders.statusCancelled': 'Cancelled / refunded',
   'orders.statusFailed': 'Print order failed',
+  'orders.etaEu': 'Estimated delivery: about 5–12 business days (EU).',
+  'orders.shippedHint': 'Shipped — tracking usually comes by email from merchOne.',
+  'orders.cancelledHint': 'This order was cancelled or refunded.',
   'orders.untitled': 'IrisArt order',
 
   'catalog.canvas': 'Canvas',

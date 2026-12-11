@@ -79,8 +79,17 @@ export default function OrdersScreen() {
 
   const statusLabel = (status: string) => {
     if (status === 'ordered') return t('orders.statusOrdered');
+    if (status === 'shipped') return t('orders.statusShipped');
+    if (status === 'cancelled') return t('orders.statusCancelled');
     if (status === 'failed') return t('orders.statusFailed');
     return t('orders.statusPaid');
+  };
+
+  const deliveryLine = (order: AppOrder) => {
+    if (order.status === 'cancelled') return t('orders.cancelledHint');
+    if (order.status === 'shipped' || order.deliveryHint === 'shipped') return t('orders.shippedHint');
+    if (order.status === 'paid' || order.status === 'ordered') return t('orders.etaEu');
+    return null;
   };
 
   const onSaveDigital = async (order: AppOrder) => {
@@ -170,9 +179,19 @@ export default function OrdersScreen() {
                   {order.productLabel || order.productSku || t('orders.untitled')}
                 </Text>
                 <Text style={[styles.meta, { color: c.muted }]}>{formatDate(order.createdAt)}</Text>
-                <Text style={[styles.meta, { color: c.muted }]}>
+                <Text
+                  style={[
+                    styles.meta,
+                    {
+                      color: order.status === 'cancelled' ? '#B00020' : c.muted,
+                      fontWeight: order.status === 'cancelled' ? '700' : '400',
+                    },
+                  ]}>
                   {statusLabel(order.status)} · {formatMoney(order.amountCents, order.currency)}
                 </Text>
+                {deliveryLine(order) ? (
+                  <Text style={[styles.hint, { color: c.muted }]}>{deliveryLine(order)}</Text>
+                ) : null}
                 {order.hasDigital && order.printFileUrl ? (
                   <Pressable
                     accessibilityRole="button"

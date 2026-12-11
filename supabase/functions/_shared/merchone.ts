@@ -63,6 +63,49 @@ export function toBlueprintSku(sku: string): string {
   return trimmed.replace(/-(?:PIC|APO)\d+$/i, "");
 }
 
+/** Map merchOne order status → IrisART order status. */
+export function mapMerchOneStatusToApp(statusRaw: string): "ordered" | "shipped" | "cancelled" | null {
+  const s = statusRaw.trim().toLowerCase();
+  if (!s) return null;
+  if (s.includes("cancel")) return "cancelled";
+  if (
+    s.includes("ship") ||
+    s.includes("fulfill") ||
+    s.includes("deliver") ||
+    s.includes("complete")
+  ) {
+    return "shipped";
+  }
+  // Draft / Accepted / In production / Printing / etc.
+  return "ordered";
+}
+
+export async function fetchMerchOneOrderStatus(
+  orderId: string,
+): Promise<{ status: string; isTest: boolean } | null> {
+  const auth = merchOneBasicAuthHeader();
+  if (!auth || !orderId.trim()) return null;
+  try {
+    const resp = await fetch(`${MERCHONE_API}/orders/${encodeURIComponent(orderId.trim())}`, {
+      headers: { Authorization: auth, Accept: "application/json" },
+    });
+    if (!resp.ok) return null;
+    const parsed = (await resp.json()) as {
+      data?: { status?: string; is_test?: boolean };
+      status?: string;
+      is_test?: boolean;
+    };
+    const status = String(parsed?.data?.status ?? parsed?.status ?? "").trim();
+    if (!status) return null;
+    return {
+      status,
+      isTest: Boolean(parsed?.data?.is_test ?? parsed?.is_test),
+    };
+  } catch {
+    return null;
+  }
+}
+
 function isHttpsUrl(s: string): boolean {
   try {
     const u = new URL(s);

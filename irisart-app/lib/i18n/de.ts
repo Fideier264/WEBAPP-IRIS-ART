@@ -432,7 +432,12 @@ const de = {
   'orders.digitalPending': 'Digitales Motiv wird noch vorbereitet…',
   'orders.statusPaid': 'Bezahlt',
   'orders.statusOrdered': 'In Produktion',
+  'orders.statusShipped': 'Unterwegs',
+  'orders.statusCancelled': 'Storniert / erstattet',
   'orders.statusFailed': 'Druckauftrag fehlgeschlagen',
+  'orders.etaEu': 'Voraussichtliche Lieferung: ca. 5–12 Werktage (EU).',
+  'orders.shippedHint': 'Versendet — Tracking folgt i. d. R. per E-Mail von merchOne.',
+  'orders.cancelledHint': 'Diese Bestellung wurde storniert bzw. das Geld erstattet.',
   'orders.untitled': 'IrisArt Bestellung',
 
   // Catalog labels
